@@ -81,10 +81,10 @@ Applied by the script with no source edits, one suspect each:
 
 `compare.js` prints the run-to-run coefficient of variation (CV%) and calls a change `better` or
 `WORSE` only when it exceeds twice the noise and 5%. Otherwise it says `noise`. To check the floor,
-run the same label twice and compare them.
+run two identical variants (`--variants a=,b=`) and compare them.
 
-Measured on an Apple Silicon Mac by running the identical unmodified site as two variants,
-interleaved, 3 runs each (`--variants a=,b=`). No false positives; every metric read `noise`.
+Measured on one Mac by running the identical unmodified site as two variants,
+interleaved, 3 runs each (`--variants a=,b=`). No false positives in the four metrics below (scroll-7 and game-7 only).
 
 | Metric | Run-to-run CV |
 |---|---|
@@ -98,4 +98,5 @@ Idle scenarios are near zero and too small to compare.
 
 **Do not compare labels from separate sessions.** Two sequential runs of the same code differed
 by up to 39% in Chromium (`TaskDuration`, game-7: 3142 ms vs 1919 ms), with low spread inside
-each run. The cause is session-level drift, not the site. Interleaved variants avoid it.
+each run. The cause is unconfirmed (machine state or load is the likely one). Interleaved variants of the same
+code agreed, so use them.
