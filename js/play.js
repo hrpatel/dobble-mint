@@ -23,7 +23,7 @@ const SpotItPlay = (() => {
   let names = ['Player 1', 'Player 2']; // pass-and-play roster, kept in sync with the inputs
   let series = null; // pass-and-play run: { seed, turn, results: [{ name, totalMs, stats }] }
   let cardShape = 'circle';
-  let rafId = 0;
+  let timerId = 0;
   let isOpen = false;
   let quitAction = null;
   let wasPausedBeforeQuit = false;
@@ -452,15 +452,17 @@ const SpotItPlay = (() => {
 
   function startTimer() {
     stopTimer();
+    // Only tenths are shown, so wake at each tenth instead of every frame (#34)
     const tick = () => {
-      $('timer').textContent = formatTime(SpotItGame.summary(game, performance.now()).totalMs);
-      rafId = requestAnimationFrame(tick);
+      const { totalMs } = SpotItGame.summary(game, performance.now());
+      $('timer').textContent = formatTime(totalMs);
+      timerId = setTimeout(tick, 100 - (totalMs % 100));
     };
     tick();
   }
 
   function stopTimer() {
-    cancelAnimationFrame(rafId);
+    clearTimeout(timerId);
     if (game && !isDuel()) $('timer').textContent = formatTime(SpotItGame.summary(game, performance.now()).totalMs);
   }
 
