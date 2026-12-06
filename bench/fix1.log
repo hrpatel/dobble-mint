@@ -1,0 +1,6 @@
+main1 chromium game-7 r0: cpu 21.7% task 2188.2ms fps 0
+fix1 chromium game-7 r0: cpu 19.3% task 1494.8ms fps 0
+main1 chromium game-7 r1: cpu 22% task 2259.3ms fps 0
+fix1 chromium game-7 r1: cpu 20% task 1573.5ms fps 0
+main1 chromium game-7 r2: cpu 20.9% task 2054.4ms fps 0
+fix1 chromium game-7 r2: cpu 20.1% task 1521.4ms fps 0
