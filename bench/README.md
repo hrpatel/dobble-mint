@@ -39,7 +39,8 @@ Options: `--engines chromium,webkit`, `--scenarios game-7,designer-scroll-11`, `
 
 ## Scenarios
 
-Fixed seed (4242), animals theme, 390x844 viewport at dpr 3 with touch, URL hash driven.
+Fixed seed (4242), animals theme, circle cards, ring layout, size variance 12, spin 90 (all pinned in
+the URL, since the app randomizes size and spin on load otherwise), 390x844 viewport at dpr 3 with touch, URL hash driven.
 
 | Name | What it does |
 |---|---|

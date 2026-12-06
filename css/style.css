@@ -68,6 +68,8 @@
     drop-shadow(0 1px 1px rgba(var(--shadow-rgb), calc(0.24 * var(--sa))))
     drop-shadow(0 6px 8px rgba(var(--shadow-rgb), calc(0.16 * var(--sa))))
     drop-shadow(0 18px 24px rgba(var(--shadow-rgb), calc(0.14 * var(--sa))));
+  /* One layer for the resting designer grid: three stacked blurs per card cost too much at 133 cards (#34) */
+  --card-depth-rest: drop-shadow(0 6px 10px rgba(var(--shadow-rgb), calc(0.26 * var(--sa))));
   --card-depth-lift:
     drop-shadow(0 2px 2px rgba(var(--shadow-rgb), calc(0.2 * var(--sa))))
     drop-shadow(0 12px 14px rgba(var(--shadow-rgb), calc(0.16 * var(--sa))))
@@ -615,7 +617,7 @@ input[type="range"]::-moz-range-thumb {
 .card-wrapper svg.card {
   width: 100%;
   height: auto;
-  filter: var(--card-depth);
+  filter: var(--card-depth-rest);
   transition: transform var(--ease), filter var(--ease);
 }
 

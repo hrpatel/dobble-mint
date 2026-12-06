@@ -167,7 +167,8 @@ async function runOne(browserType, engine, name, runIndex, base, opts) {
     if (opts.throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.throttle });
   }
 
-  const hash = `order=${sc.order}&theme=animals&seed=${SEED}`;
+  // Pin every setting: without size and spin in the URL the app randomizes them on each load
+  const hash = `order=${sc.order}&theme=animals&shape=circle&layout=ring&size=12&spin=90&seed=${SEED}`;
   const buildStart = Date.now();
   await page.goto(`${base}/index.html#${hash}`, { waitUntil: 'load' });
   await page.waitForSelector('#card-grid svg', { timeout: 60000 });
