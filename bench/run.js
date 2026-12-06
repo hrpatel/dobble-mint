@@ -44,23 +44,23 @@ function parseArgs(argv) {
     else if (k === 'scenarios') o.scenarios = v.split(',');
     else if (k === 'toggles') o.toggles = v ? v.split(',') : [];
     else if (k === 'screenshots') o.screenshots = true;
-    else if (k === 'variants') o.variants = v.split(',').map(x => { const [label, t = ''] = x.split('='); return { label, toggles: t ? t.split('+') : [] }; });
+    else if (k === 'variants') o.variants = v.split(',').map(x => { const [head, t = ''] = x.split('='); const [label, root] = head.split('@'); return { label, root: root ? path.resolve(root) : ROOT, toggles: t ? t.split('+') : [] }; });
     else if (k === 'out') o.out = path.resolve(v);
     else if (k in o && typeof o[k] === 'number') o[k] = Number(v);
     else throw new Error(`Unknown option: ${argv[i]}`);
   }
   for (const s of o.scenarios) if (!SCENARIOS[s]) throw new Error(`Unknown scenario: ${s}`);
-  const variants = o.variants || [{ label: o.label, toggles: o.toggles }];
+  const variants = o.variants || [{ label: o.label, root: ROOT, toggles: o.toggles }];
   for (const t of variants.flatMap(x => x.toggles)) if (!(t in TOGGLES)) throw new Error(`Unknown toggle: ${t}`);
   o.variants = variants;
   return o;
 }
 
-function serve() {
+function serve(root) {
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(req.url.split(/[?#]/)[0]);
-    const file = path.join(ROOT, rel.endsWith('/') ? `${rel}index.html` : rel);
-    if (!file.startsWith(ROOT) || file.startsWith(__dirname)) { res.writeHead(403).end(); return; }
+    const file = path.join(root, rel.endsWith('/') ? `${rel}index.html` : rel);
+    if (!file.startsWith(root) || file.startsWith(__dirname)) { res.writeHead(403).end(); return; }
     fs.readFile(file, (err, buf) => {
       if (err) { res.writeHead(404).end(); return; }
       res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' }).end(buf);
@@ -241,8 +241,8 @@ async function runOne(browserType, engine, name, runIndex, base, opts) {
 
 (async () => {
   const opts = parseArgs(process.argv);
-  const server = await serve();
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const servers = new Map();
+  for (const v of opts.variants) if (!servers.has(v.root)) servers.set(v.root, await serve(v.root));
   const types = { chromium, webkit };
   // Variants alternate within each run so session-level drift hits all of them equally.
   try {
@@ -253,7 +253,7 @@ async function runOne(browserType, engine, name, runIndex, base, opts) {
             const vopts = { ...opts, label: v.label, toggles: v.toggles };
             const dir = path.join(opts.out, v.label);
             fs.mkdirSync(dir, { recursive: true });
-            const result = await runOne(types[engine], engine, name, r, base, vopts);
+            const result = await runOne(types[engine], engine, name, r, `http://127.0.0.1:${servers.get(v.root).address().port}`, vopts);
             fs.writeFileSync(path.join(dir, `${engine}__${name}__r${r}.json`), `${JSON.stringify(result, null, 2)}\n`);
             const m = result.metrics;
             console.log(`${v.label} ${engine} ${name} r${r}: cpu ${m.cpuPercent}% task ${m.TaskDuration ?? '-'}ms fps ${m.fps}`);
@@ -262,6 +262,6 @@ async function runOne(browserType, engine, name, runIndex, base, opts) {
       }
     }
   } finally {
-    server.close();
+    for (const server of servers.values()) server.close();
   }
 })().catch(e => { console.error(e); process.exit(1); });
