@@ -1,0 +1,12 @@
+{
+  "name": "dobble-mint-bench",
+  "private": true,
+  "description": "Dev-only performance harness. Nothing here ships with the site.",
+  "scripts": {
+    "run": "node run.js",
+    "compare": "node compare.js"
+  },
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}
