@@ -49,6 +49,12 @@ const SpotItApp = (() => {
     const before = deck && urlHash('designer');
     const next = new URLSearchParams(location.hash.slice(1)).get('view') === 'play' ? 'play' : 'designer';
     if (view === 'play' && next === 'designer' && deck) {
+      if (SpotItPlay.inRound()) {
+        // Back mid-round: restore the play entry, then leave only if confirmed
+        history.pushState({ fromDesigner: true }, '', `#${urlHash('play')}`);
+        SpotItPlay.leave(exitPlay);
+        return;
+      }
       // Back from the game keeps the deck as it is now (its size may have changed in the game)
       view = next;
       writeUrlState();

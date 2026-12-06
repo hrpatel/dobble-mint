@@ -25,6 +25,8 @@ const SpotItPlay = (() => {
   let cardShape = 'circle';
   let rafId = 0;
   let isOpen = false;
+  let quitAction = null;
+  let wasPausedBeforeQuit = false;
 
   const $ = id => document.getElementById(id);
   const board = () => $('board');
@@ -54,6 +56,7 @@ const SpotItPlay = (() => {
     game = null;
     series = null;
     document.body.classList.remove('playing', 'in-play');
+    $('quit-confirm').classList.add('hidden');
     $('play-view').classList.add('hidden');
   }
 
@@ -90,14 +93,23 @@ const SpotItPlay = (() => {
     }
 
     for (const id of ['play-brand-link', 'edit-link', 'play-back-btn']) {
-      $(id).addEventListener('click', e => { e.preventDefault(); host.exit(); });
+      $(id).addEventListener('click', e => { e.preventDefault(); leave(host.exit); });
     }
     $('start-btn').addEventListener('click', startGame);
     $('again-btn').addEventListener('click', startGame);
     $('menu-btn').addEventListener('click', showMenu);
-    $('quit-btn').addEventListener('click', showMenu);
-    $('handoff-quit-btn').addEventListener('click', showMenu);
-    $('pause-quit-btn').addEventListener('click', showMenu);
+    $('quit-btn').addEventListener('click', () => requestQuit(showMenu));
+    $('handoff-quit-btn').addEventListener('click', () => requestQuit(showMenu));
+    $('pause-quit-btn').addEventListener('click', () => requestQuit(showMenu));
+    $('quit-keep-btn').addEventListener('click', cancelQuit);
+    $('quit-confirm-btn').addEventListener('click', () => {
+      const action = quitAction;
+      showMenu(); // ends the round first, so leaving the view is not intercepted again
+      action();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && quitAction) cancelQuit();
+    });
     $('pause-btn').addEventListener('click', () => setPaused(true));
     $('resume-btn').addEventListener('click', () => setPaused(false));
     $('ready-btn').addEventListener('click', () => beginGame(SpotItMath.makePRNG(series.seed)));
@@ -144,7 +156,43 @@ const SpotItPlay = (() => {
     $('best-time').textContent = best ? `Best time: ${formatTime(best)}` : '';
   }
 
+  /** True while a round is live or a Pass & Play series awaits its next turn. */
+  function inRound() {
+    const handoff = !$('handoff').classList.contains('hidden');
+    const live = game && game.finishedAt === null && !board().classList.contains('hidden');
+    return Boolean(handoff || live);
+  }
+
+  /** Run `action` now, or after the player confirms when it would abandon a round. */
+  function leave(action) {
+    if (inRound()) requestQuit(action);
+    else action();
+  }
+
+  /** Pause the clock and ask before abandoning the round; Keep playing resumes it. */
+  function requestQuit(action) {
+    if (quitAction) return;
+    quitAction = action;
+    wasPausedBeforeQuit = !$('pause-overlay').classList.contains('hidden');
+    if (!wasPausedBeforeQuit) setPaused(true);
+    $('quit-note').textContent = mode === 'pass'
+      ? 'Progress will be lost, and the remaining players lose their turns.'
+      : 'Progress will be lost.';
+    $('quit-confirm').classList.remove('hidden');
+    $('quit-keep-btn').focus();
+  }
+
+  function cancelQuit() {
+    if (!quitAction) return;
+    quitAction = null;
+    $('quit-confirm').classList.add('hidden');
+    if (!wasPausedBeforeQuit) setPaused(false);
+    else if (!$('pause-overlay').classList.contains('hidden')) $('resume-btn').focus();
+  }
+
   function showMenu() {
+    $('quit-confirm').classList.add('hidden');
+    quitAction = null;
     stopTimer();
     game = null;
     series = null;
@@ -464,5 +512,5 @@ const SpotItPlay = (() => {
     results.classList.remove('hidden');
   }
 
-  return { init, open, close, isOpen: () => isOpen };
+  return { init, open, close, leave, inRound, isOpen: () => isOpen };
 })();
