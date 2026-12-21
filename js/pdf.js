@@ -17,7 +17,6 @@ const SpotItPDF = (() => {
       const w = parseInt(clone.getAttribute('width')) || 300;
       const h = parseInt(clone.getAttribute('height')) || 300;
 
-      // Serialize SVG to a data URL
       const serializer = new XMLSerializer();
       const svgStr = serializer.serializeToString(clone);
       const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
@@ -104,7 +103,6 @@ const SpotItPDF = (() => {
 
       doc.addImage(images[i], 'JPEG', x, y, cardDrawSize, cardDrawSize, undefined, 'FAST');
 
-      // Optional bleed marks
       if (bleedMarks) {
         const bx = margin + col * cardMM;
         const by = margin + row * cardMM;

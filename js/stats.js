@@ -70,7 +70,6 @@ const SpotItStats = (() => {
     return dl;
   }
 
-  /** Fill `el` with the stats for one player. */
   function renderOne(el, stats) {
     const times = stats.cards.map(c => c.ms);
     if (!times.length) { el.replaceChildren(); return; }

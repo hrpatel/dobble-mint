@@ -59,7 +59,6 @@ test('duel wrong tap locks only that player out for 1 s', () => {
   assert.equal(SpotItGame.claim(game, 0, wrong(game, 0), 1000).result, 'wrong');
   assert.equal(SpotItGame.claim(game, 0, target(game, 0), 1999).result, 'locked');
   assert.equal(SpotItGame.summary(game, 1999).penaltyMs, 0);
-  // The other player can still play during the lockout
   assert.equal(SpotItGame.claim(game, 1, target(game, 1), 1500).result, 'match');
   assert.equal(SpotItGame.claim(game, 0, target(game, 0), 2000).result, 'match');
 });

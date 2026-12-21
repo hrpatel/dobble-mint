@@ -28,13 +28,11 @@ const SpotItDeck = (() => {
     return order * order + order + 1;
   }
 
-  /** `theme` if it has enough symbols for `order`, otherwise the first theme that does. */
   function themeFor(theme, order) {
     const fits = SpotItSymbols.getThemes().filter(t => t.count >= symbolsNeeded(order));
     return fits.some(t => t.key === theme) ? theme : fits[0].key;
   }
 
-  /** Valid settings found in a URL hash; invalid or missing keys are omitted. */
   function parse(hash) {
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     const int = (key, ok) => {
@@ -58,7 +56,6 @@ const SpotItDeck = (() => {
     return Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== undefined));
   }
 
-  /** URL hash (without '#') for a complete settings object. */
   function serialize(s) {
     return new URLSearchParams({
       order: s.order,
@@ -75,9 +72,8 @@ const SpotItDeck = (() => {
   }
 
   /**
-   * Build and render a deck. Consumes one PRNG in a fixed order (symbols, shuffle, cards),
-   * so the same settings always give the same cards. Throws if the theme is too small.
-   * @returns {{ deck, symbols: string[], cardSvgs: SVGElement[] }}
+   * Consumes one PRNG in a fixed order (symbols, shuffle, cards), so the same settings
+   * always give the same cards.
    */
   function build(s) {
     const rawDeck = SpotItMath.buildDeck(s.order);

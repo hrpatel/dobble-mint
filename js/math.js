@@ -14,14 +14,12 @@ const SpotItMath = (() => {
     return true;
   }
 
-  /** Modular inverse via brute force (n is small prime) */
   function modInv(a, n) {
     a = ((a % n) + n) % n;
     for (let x = 1; x < n; x++) if ((a * x) % n === 1) return x;
     return 1;
   }
 
-  /** Canonical representative of homogeneous triple (first nonzero → 1) */
   function canonical(a, b, c, n) {
     const first = a !== 0 ? a : b !== 0 ? b : c;
     const inv = modInv(first, n);
@@ -39,7 +37,6 @@ const SpotItMath = (() => {
     const n = order;
     if (!isPrime(n)) throw new Error(`Order ${n} is not prime.`);
 
-    // Enumerate all n²+n+1 canonical points of PG(2,n)
     const points = [];
     const pointIdx = new Map();
     for (let x = 0; x < n; x++) {
@@ -76,7 +73,6 @@ const SpotItMath = (() => {
     };
   }
 
-  /** Verify every pair of cards shares exactly 1 symbol. Returns {ok, errors[]} */
   function verify(deck) {
     const errors = [];
     const { cards } = deck;
@@ -90,7 +86,6 @@ const SpotItMath = (() => {
     return { ok: errors.length === 0, errors };
   }
 
-  /** Seedable PRNG (mulberry32) for reproducible layouts */
   function makePRNG(seed) {
     let s = seed >>> 0;
     return function () {
@@ -101,7 +96,6 @@ const SpotItMath = (() => {
     };
   }
 
-  /** In-place Fisher-Yates shuffle driven by `prng`. Returns `arr`. */
   function shuffle(arr, prng) {
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(prng() * (i + 1));

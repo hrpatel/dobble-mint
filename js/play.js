@@ -1,6 +1,6 @@
 /**
- * play.js — Game view: deals "The Tower" with the designer's current deck and handles taps.
- * Rules live in game.js; the host (app.js) owns the deck, the URL, and switching views.
+ * play.js — Game view: deals "The Tower" or "Mint Bluff" with the designer's current deck.
+ * Rules live in game.js and bluff.js; the host (app.js) owns the deck, the URL, and switching views.
  */
 
 const SpotItPlay = (() => {
@@ -20,8 +20,13 @@ const SpotItPlay = (() => {
   let dealPrng = null;
   let game = null;
   let mode = 'solo';
+  let selectedGame = 'tower'; // 'tower' | 'bluff', in memory only
   let names = ['Player 1', 'Player 2']; // pass-and-play roster, kept in sync with the inputs
   let series = null; // pass-and-play run: { seed, turn, results: [{ name, totalMs, stats }] }
+  let bluffGame = null;
+  let bluffPassNext = 'hand'; // 'hand' after a hand-off, 'call' when passing to the opponent
+  let bluffSelectedCard = null;
+  let bluffLast = null; // last resolve() result for the reveal/next step
   let cardShape = 'circle';
   let timerId = 0;
   let isOpen = false;
@@ -40,12 +45,14 @@ const SpotItPlay = (() => {
     bindBoard();
   }
 
-  /** Show the start screen for the host's current deck. */
   function open() {
     isOpen = true;
+    selectedGame = 'tower';
+    $('game-tower').checked = true;
     const d = host.getDeck();
     if (d) $('play-order').value = d.settings.order;
     showMenu();
+    syncStartScreen();
     document.body.classList.add('in-play');
     $('play-view').classList.remove('hidden');
   }
@@ -55,12 +62,14 @@ const SpotItPlay = (() => {
     stopTimer();
     game = null;
     series = null;
+    bluffGame = null;
+    bluffSelectedCard = null;
+    bluffLast = null;
+    hideBluffScreens();
     document.body.classList.remove('playing', 'in-play');
     $('quit-confirm').classList.add('hidden');
     $('play-view').classList.add('hidden');
   }
-
-  // ---------- Start screen ----------
 
   function bindStart() {
     const orderSel = $('play-order');
@@ -72,17 +81,23 @@ const SpotItPlay = (() => {
     });
     orderSel.addEventListener('change', e => {
       host.setOrder(+e.target.value);
-      syncBest();
+      syncStartScreen();
     });
 
     document.querySelectorAll('input[name="mode"]').forEach(inp => {
       inp.addEventListener('change', e => {
         mode = e.target.value;
-        $('players-field').classList.toggle('hidden', mode !== 'pass');
-        syncBest();
+        syncStartScreen();
+      });
+    });
+    document.querySelectorAll('input[name="game"]').forEach(inp => {
+      inp.addEventListener('change', e => {
+        selectedGame = e.target.value;
+        syncStartScreen();
       });
     });
     renderPlayers();
+    syncStartScreen();
     $('add-player').addEventListener('click', () => {
       if (names.length < MAX_PLAYERS) names.push(`Player ${names.length + 1}`);
       renderPlayers();
@@ -113,11 +128,17 @@ const SpotItPlay = (() => {
     $('pause-btn').addEventListener('click', () => setPaused(true));
     $('resume-btn').addEventListener('click', () => setPaused(false));
     $('ready-btn').addEventListener('click', () => beginGame(SpotItMath.makePRNG(series.seed)));
+    $('bluff-ready-btn').addEventListener('click', onBluffReady);
+    $('bluff-call-btn').addEventListener('click', () => onBluffResolve('call'));
+    $('bluff-accept-btn').addEventListener('click', () => onBluffResolve('accept'));
+    $('bluff-next-btn').addEventListener('click', onBluffNext);
+    for (const id of ['bluff-pass-quit', 'bluff-play-quit', 'bluff-call-quit']) {
+      $(id).addEventListener('click', () => requestQuit(showMenu));
+    }
     // Switching tabs would otherwise let someone study the cards on a running clock
     document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
   }
 
-  /** Rebuild the roster inputs from `names`. */
   function renderPlayers() {
     const items = names.map((name, i) => {
       const li = document.createElement('li');
@@ -152,24 +173,40 @@ const SpotItPlay = (() => {
   }
 
   function syncBest() {
+    if (selectedGame !== 'tower') {
+      $('best-time').textContent = '';
+      return;
+    }
     const best = mode === 'solo' && readBest(SpotItDeck.symbolsNeeded(+$('play-order').value));
     $('best-time').textContent = best ? `Best time: ${formatTime(best)}` : '';
+  }
+
+  function syncStartScreen() {
+    const bluff = selectedGame === 'bluff';
+    $('start-title').textContent = bluff ? 'Mint Bluff' : 'The Tower';
+    $('start-rules').textContent = bluff
+      ? 'Play a card face down and claim it shares a symbol with the reference card. Your opponent can accept or call your bluff. Empty your hand to win.'
+      : 'Tap the symbol your card shares with the center card to win it. Keep going until the pile is gone.';
+    $('mode-picker').classList.toggle('hidden', bluff);
+    $('mode-note').classList.toggle('hidden', bluff);
+    $('players-field').classList.toggle('hidden', bluff || mode !== 'pass');
+    $('best-time').classList.toggle('hidden', bluff);
+    syncBest();
   }
 
   /** True while a round is live or a Pass & Play series awaits its next turn. */
   function inRound() {
     const handoff = !$('handoff').classList.contains('hidden');
     const live = game && game.finishedAt === null && !board().classList.contains('hidden');
-    return Boolean(handoff || live);
+    const bluffLive = bluffGame && bluffGame.status === 'playing' && bluffOnScreen();
+    return Boolean(handoff || live || bluffLive);
   }
 
-  /** Run `action` now, or after the player confirms when it would abandon a round. */
   function leave(action) {
     if (inRound()) requestQuit(action);
     else action();
   }
 
-  /** Pause the clock and ask before abandoning the round; Keep playing resumes it. */
   function requestQuit(action) {
     if (quitAction) return;
     quitAction = action;
@@ -196,6 +233,10 @@ const SpotItPlay = (() => {
     stopTimer();
     game = null;
     series = null;
+    bluffGame = null;
+    bluffSelectedCard = null;
+    bluffLast = null;
+    hideBluffScreens();
     $('pause-overlay').classList.add('hidden');
     $('handoff').classList.add('hidden');
     board().classList.add('hidden');
@@ -205,8 +246,6 @@ const SpotItPlay = (() => {
     document.body.classList.remove('playing');
     syncBest();
   }
-
-  // ---------- Game ----------
 
   /**
    * Copy a designer card for the board. The clip-path id is renamed so it never resolves to the
@@ -221,7 +260,6 @@ const SpotItPlay = (() => {
     return copy;
   }
 
-  /** Start or Play again: set up the deck, then deal now or open the pass-and-play series. */
   function startGame() {
     const d = host.getDeck();
     if (!d) {
@@ -239,6 +277,11 @@ const SpotItPlay = (() => {
     $('start-screen').classList.add('hidden');
     $('results').classList.add('hidden');
 
+    if (selectedGame === 'bluff') {
+      startBluff();
+      return;
+    }
+
     if (mode === 'pass') {
       // One seed for the series so every player gets the identical deal
       series = { seed: Math.floor(dealPrng() * 2 ** 31), turn: 0, results: [] };
@@ -250,7 +293,6 @@ const SpotItPlay = (() => {
     }
   }
 
-  /** Deal and show the board. Pass-and-play calls this once per turn. */
   function beginGame(prng) {
     view.cardSvgs.forEach(svg => svg.querySelectorAll('.is-match').forEach(s => s.classList.remove('is-match')));
     ['p0', 'p1', 'center'].forEach(name => slot(name).replaceChildren());
@@ -276,8 +318,6 @@ const SpotItPlay = (() => {
     if (on) $('resume-btn').focus();
   }
 
-  // ---------- Pass-and-play ----------
-
   function showHandoff() {
     const last = series.results.at(-1);
     $('handoff-prev').textContent = last ? `${last.name} finished in ${formatTime(last.totalMs)}.` : '';
@@ -288,7 +328,6 @@ const SpotItPlay = (() => {
     $('handoff').classList.remove('hidden');
   }
 
-  /** Record a finished turn; hand off to the next player or show the leaderboard. */
   function finishTurn(s) {
     series.results.push({ name: names[series.turn], totalMs: s.totalMs, stats: s.stats });
     series.turn++;
@@ -315,15 +354,291 @@ const SpotItPlay = (() => {
     $('results').classList.remove('hidden');
   }
 
-  /** Show one stats block per entry, in the order given (fastest first for several players). */
   function showStats(entries) {
     SpotItStats.render($('stats-body'), entries);
     $('stats').classList.toggle('hidden', !entries.some(e => e.stats.cards.length));
   }
 
-  // ---------- Layout ----------
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const BLUFF_SCREENS = ['bluff-pass', 'bluff-play', 'bluff-call', 'bluff-reveal'];
 
-  /** Size cards to the largest that fits the board for the current mode. */
+  function svgEl(tag, attrs = {}) {
+    const e = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    return e;
+  }
+
+  function bluffOnScreen() {
+    return BLUFF_SCREENS.some(id => !$(id).classList.contains('hidden'));
+  }
+
+  function hideBluffScreens() {
+    BLUFF_SCREENS.forEach(id => $(id).classList.add('hidden'));
+  }
+
+  function showBluffScreen(id) {
+    hideBluffScreens();
+    $(id).classList.remove('hidden');
+  }
+
+  function startBluff() {
+    bluffGame = SpotItBluff.create(view.deck.cards, dealPrng);
+    bluffSelectedCard = null;
+    bluffLast = null;
+    showBluffPass('hand');
+  }
+
+  function showBluffPass(next) {
+    bluffPassNext = next;
+    const active = bluffGame.turn;
+    const target = next === 'hand' ? active : 1 - active;
+    $('bluff-pass-note').textContent = next === 'hand'
+      ? `Turn ${bluffGame.turns + 1}`
+      : `Player ${active + 1} played a card face down`;
+    $('bluff-pass-name').textContent = `Player ${target + 1}`;
+    $('bluff-pass-rules').textContent = next === 'hand'
+      ? 'Pick a card from your hand. Keep it hidden from your opponent.'
+      : 'Pass the device. Decide whether to accept the claim or call the bluff.';
+    $('bluff-ready-btn').textContent = next === 'hand' ? 'View my hand' : 'Call or accept';
+    // Clear the private hand before the next screen appears
+    $('bluff-hand').replaceChildren();
+    $('bluff-claims').classList.add('hidden');
+    showBluffScreen('bluff-pass');
+  }
+
+  function onBluffReady() {
+    if (!bluffGame) return;
+    if (bluffPassNext === 'hand') showBluffPlay();
+    else showBluffCall();
+  }
+
+  function renderBluffReference(container) {
+    container.replaceChildren(view.cardSvgs[bluffGame.reference]);
+  }
+
+  function symbolArtEl(glyph) {
+    const svg = svgEl('svg', { viewBox: '0 0 72 72', class: 'bluff-symbol-art', 'aria-hidden': 'true' });
+    const markup = SpotItOpenMoji.get(glyph);
+    if (markup) {
+      svg.innerHTML = markup;
+    } else {
+      const text = svgEl('text', {
+        x: 36, y: 36, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 56,
+      });
+      text.textContent = glyph;
+      svg.appendChild(text);
+    }
+    return svg;
+  }
+
+  function makeInlineSymbol(glyph) {
+    const span = document.createElement('span');
+    span.className = 'bluff-inline-symbol';
+    span.appendChild(symbolArtEl(glyph));
+    return span;
+  }
+
+  function makeSymbolButton(glyph) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'bluff-symbol';
+    btn.setAttribute('aria-label', `Claim ${glyph}`);
+    btn.appendChild(symbolArtEl(glyph));
+    return btn;
+  }
+
+  function makeCardBack() {
+    const svg = svgEl('svg', { viewBox: '0 0 300 300', class: 'card-back', 'aria-hidden': 'true' });
+    const C = 150;
+    const R = 140;
+    let shape;
+    if (cardShape === 'square') {
+      shape = svgEl('rect', { x: C - R, y: C - R, width: R * 2, height: R * 2, rx: 16, ry: 16 });
+    } else if (cardShape === 'hexagon' || cardShape === 'octagon') {
+      const sides = cardShape === 'hexagon' ? 6 : 8;
+      const pts = [];
+      for (let i = 0; i < sides; i++) {
+        const a = (Math.PI * 2 * i) / sides - Math.PI / 2;
+        pts.push(`${C + R * Math.cos(a)},${C + R * Math.sin(a)}`);
+      }
+      shape = svgEl('polygon', { points: pts.join(' ') });
+    } else {
+      shape = svgEl('circle', { cx: C, cy: C, r: R });
+    }
+    shape.setAttribute('class', 'card-back-shape');
+    svg.appendChild(shape);
+    svg.appendChild(svgEl('circle', { cx: C, cy: C, r: 46, class: 'card-back-ring' }));
+    svg.appendChild(svgEl('circle', { cx: C, cy: C, r: 22, class: 'card-back-dot' }));
+    return svg;
+  }
+
+  function showBluffPlay() {
+    const p = bluffGame.turn;
+    bluffSelectedCard = null;
+    $('bluff-turn-label').textContent = `Turn ${bluffGame.turns + 1}`;
+    $('bluff-play-name').textContent = `Player ${p + 1}`;
+    renderBluffReference($('bluff-ref-play'));
+    renderBluffHand();
+    $('bluff-claims').classList.add('hidden');
+    $('bluff-symbols').replaceChildren();
+    showBluffScreen('bluff-play');
+  }
+
+  function renderBluffHand() {
+    const hand = bluffGame.hands[bluffGame.turn];
+    $('bluff-play-hint').textContent = bluffSelectedCard === null
+      ? `Pick a card to play face down. You hold ${hand.length} card${hand.length === 1 ? '' : 's'}.`
+      : 'Card selected. Announce a symbol below, or tap another card.';
+    const frag = document.createDocumentFragment();
+    for (const card of hand) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bluff-hand-card';
+      btn.dataset.card = String(card);
+      btn.setAttribute('aria-label', 'Play this card face down');
+      if (card === bluffSelectedCard) {
+        btn.classList.add('is-selected');
+        btn.setAttribute('aria-pressed', 'true');
+      }
+      btn.appendChild(view.cardSvgs[card]);
+      btn.addEventListener('click', () => selectBluffCard(card));
+      frag.appendChild(btn);
+    }
+    $('bluff-hand').replaceChildren(frag);
+  }
+
+  function selectBluffCard(card) {
+    bluffSelectedCard = bluffSelectedCard === card ? null : card;
+    renderBluffHand();
+    renderBluffClaims();
+  }
+
+  function renderBluffClaims() {
+    const wrap = $('bluff-claims');
+    const symbols = $('bluff-symbols');
+    if (bluffSelectedCard === null) {
+      wrap.classList.add('hidden');
+      symbols.replaceChildren();
+      return;
+    }
+    $('bluff-claim-hint').textContent = 'What does this card share with the reference? Announce a symbol — truth or bluff.';
+    const buttons = SpotItBluff.referenceSymbols(bluffGame).map(sym => {
+      const btn = makeSymbolButton(view.symbols[sym]);
+      btn.addEventListener('click', () => onBluffAnnounce(sym));
+      return btn;
+    });
+    symbols.replaceChildren(...buttons);
+    wrap.classList.remove('hidden');
+  }
+
+  function onBluffAnnounce(symbol) {
+    if (!bluffGame || bluffSelectedCard === null) return;
+    SpotItBluff.announce(bluffGame, bluffGame.turn, bluffSelectedCard, symbol);
+    bluffSelectedCard = null;
+    showBluffPass('call');
+  }
+
+  function renderBluffPile() {
+    const el = $('bluff-pile');
+    const count = SpotItBluff.summary(bluffGame).pileCount;
+    const frag = document.createDocumentFragment();
+    for (let i = Math.min(count, 3) - 1; i >= 0; i--) {
+      const back = makeCardBack();
+      back.style.transform = `translate(${i * 5}px, ${i * 5}px)`;
+      frag.appendChild(back);
+    }
+    el.replaceChildren(frag);
+    $('bluff-pile-count').textContent = String(count);
+  }
+
+  function renderBluffLog() {
+    const items = bluffGame.log.map((e, i) => {
+      const li = document.createElement('li');
+      const outcome = e.action === 'accept'
+        ? 'accepted'
+        : e.truth
+          ? `called — truthful, Player ${e.taker + 1} takes the pile`
+          : `called — bluff, Player ${e.taker + 1} takes the pile`;
+      li.textContent = `Turn ${i + 1}: Player ${e.player + 1} claimed ${view.symbols[e.symbol]} · ${outcome}`;
+      return li;
+    });
+    $('bluff-log').replaceChildren(...items);
+  }
+
+  function showBluffCall() {
+    const claim = bluffGame.pending;
+    const caller = 1 - claim.player;
+    $('bluff-call-label').textContent = `Turn ${bluffGame.turns}`;
+    $('bluff-call-name').textContent = `Player ${caller + 1}`;
+    renderBluffReference($('bluff-ref-call'));
+    renderBluffPile();
+    $('bluff-announce').replaceChildren(
+      document.createTextNode(`Player ${claim.player + 1} claims this card shares `),
+      makeInlineSymbol(view.symbols[claim.symbol]),
+      document.createTextNode(' with the reference.'),
+    );
+    $('bluff-counts').textContent =
+      `Your hand: ${bluffGame.hands[caller].length} · Player ${claim.player + 1}: ${bluffGame.hands[claim.player].length} cards`;
+    renderBluffLog();
+    showBluffScreen('bluff-call');
+  }
+
+  function onBluffResolve(action) {
+    if (!bluffGame || !bluffGame.pending) return;
+    const caller = 1 - bluffGame.pending.player;
+    const res = SpotItBluff.resolve(bluffGame, caller, action);
+    if (action === 'accept') {
+      bluffLast = res;
+      if (res.over) showBluffResults();
+      else showBluffPass('hand');
+      return;
+    }
+    showBluffReveal(res);
+  }
+
+  function showBluffReveal(res) {
+    const entry = bluffGame.log.at(-1);
+    $('bluff-reveal-title').textContent = res.truth ? 'Called — truthful' : 'Bluff caught!';
+    $('bluff-reveal-text').textContent = res.truth
+      ? `Player ${entry.player + 1} told the truth. Player ${res.taker + 1} takes the pile (${res.taken} card${res.taken === 1 ? '' : 's'}).`
+      : `Player ${entry.player + 1} was bluffing. Player ${res.taker + 1} takes the pile (${res.taken} card${res.taken === 1 ? '' : 's'}).`;
+    $('bluff-reveal-card').replaceChildren(view.cardSvgs[entry.card]);
+    const actual = SpotItBluff.sharedSymbol(
+      bluffGame.cards[bluffGame.reference], bluffGame.cards[entry.card]);
+    $('bluff-reveal-claim').replaceChildren(
+      document.createTextNode('Claimed '),
+      makeInlineSymbol(view.symbols[entry.symbol]),
+      document.createTextNode(' · actually shared '),
+      makeInlineSymbol(view.symbols[actual]),
+    );
+    $('bluff-next-btn').textContent = res.over ? 'See results' : 'Continue';
+    bluffLast = res;
+    showBluffScreen('bluff-reveal');
+  }
+
+  function onBluffNext() {
+    if (!bluffLast) return;
+    if (bluffLast.over) showBluffResults();
+    else showBluffPass('hand');
+  }
+
+  function showBluffResults() {
+    const s = SpotItBluff.summary(bluffGame);
+    const results = $('results');
+    results.dataset.mode = 'solo';
+    const calls = `${s.calls} call${s.calls === 1 ? '' : 's'}`;
+    const caught = `${s.bluffsCaught} bluff${s.bluffsCaught === 1 ? '' : 's'} caught`;
+    const through = `${s.bluffsThrough} bluff${s.bluffsThrough === 1 ? '' : 's'} got through`;
+    fillResult($('result-0'), `Player ${s.winner + 1} wins!`, [
+      `${s.turns} turn${s.turns === 1 ? '' : 's'}`,
+      `${calls} · ${caught}`,
+      through,
+    ]);
+    hideBluffScreens();
+    $('stats').classList.add('hidden');
+    results.classList.remove('hidden');
+  }
+
   function layoutBoard() {
     if (!game) return;
     const b = board();
@@ -334,7 +649,6 @@ const SpotItPlay = (() => {
     b.style.setProperty('--card', `${Math.max(0, Math.floor(size))}px`);
   }
 
-  /** Stack (pile above your card) or side by side, whichever gives bigger cards. */
   function soloCardSize(w, h) {
     const centerRow = board().querySelector('.center-row');
     const rowGap = parseFloat(getComputedStyle(centerRow).rowGap) || 0;
@@ -359,7 +673,6 @@ const SpotItPlay = (() => {
     return Math.min(d - CARD_GAP, w - hudWidth - 2 * CARD_GAP);
   }
 
-  /** Place each card's SVG in its slot. Players first: the old center may move to a player. */
   function renderState() {
     game.players.forEach((p, i) => slot(`p${i}`).replaceChildren(view.cardSvgs[p.card]));
     if (game.center !== null) slot('center').replaceChildren(view.cardSvgs[game.center]);
@@ -440,8 +753,6 @@ const SpotItPlay = (() => {
     void el.offsetWidth;
     el.classList.add(cls);
   }
-
-  // ---------- Timer & results ----------
 
   function formatTime(ms) {
     const tenths = Math.floor(ms / 100);
