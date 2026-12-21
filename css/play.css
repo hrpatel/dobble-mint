@@ -517,11 +517,14 @@ body.in-play {
 
 @media (max-width: 900px) {
   .play-topbar {
-    height: auto;
+    height: var(--topbar-h);
   }
 
   .play-back {
     right: 16px;
+    width: 30px;
+    height: 30px;
+    font-size: 0.95rem;
   }
 }
 
@@ -783,4 +786,141 @@ body.in-play {
   height: 100%;
   filter: var(--card-depth);
   pointer-events: none;
+}
+
+/* ---------- Pyramid (solitaire) ---------- */
+.solitaire {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sol-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sol-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-soft);
+}
+
+.sol-table {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.sol-target-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: min(150px, 24vw);
+  text-align: center;
+}
+
+.sol-label {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.sol-target {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.sol-target svg.card {
+  width: 100%;
+  height: 100%;
+  filter: var(--card-depth);
+  pointer-events: none;
+}
+
+.sol-hint {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.sol-pyramid {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sol-card {
+  position: absolute;
+  transition: opacity var(--ease);
+}
+
+.sol-card svg.card {
+  width: 100%;
+  height: 100%;
+  filter: var(--card-depth);
+  pointer-events: none;
+}
+
+.sol-card .symbol-halo {
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.sol-card.covered {
+  opacity: 0.35;
+  filter: saturate(0.7);
+}
+
+.sol-card.covered .symbol-halo {
+  pointer-events: none;
+  cursor: default;
+}
+
+.sol-card.is-cleared {
+  pointer-events: none;
+}
+
+.sol-card.is-cleared .symbol-halo {
+  pointer-events: none;
+  cursor: default;
+}
+
+.sol-card.shake {
+  animation: shake 320ms ease-in-out;
+}
+
+@media (max-width: 600px) {
+  .sol-table {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .sol-target-wrap {
+    width: min(120px, 36vw);
+    justify-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sol-card.shake {
+    animation: none;
+  }
 }

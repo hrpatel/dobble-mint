@@ -5,9 +5,9 @@ A premium single-page application for generating custom **Spot It** (also known 
 | Light | Dark |
 | :---: | :---: |
 | ![Deck designer, light theme](media/designer-light.png) | ![Deck designer, dark theme](media/designer-dark.png) |
-| ![The Tower game board, light theme](media/game-light.png) | ![The Tower game board, dark theme](media/game-dark.png) |
+| ![Tower game board, light theme](media/game-light.png) | ![Tower game board, dark theme](media/game-dark.png) |
 | <img src="media/mobile-designer-light.png" alt="Deck designer on a phone, light theme" width="240"> | <img src="media/mobile-designer-dark.png" alt="Deck designer on a phone, dark theme" width="240"> |
-| <img src="media/mobile-game-light.png" alt="The Tower game board on a phone, light theme" width="240"> | <img src="media/mobile-game-dark.png" alt="The Tower game board on a phone, dark theme" width="240"> |
+| <img src="media/mobile-game-light.png" alt="Tower game board on a phone, light theme" width="240"> | <img src="media/mobile-game-dark.png" alt="Tower game board on a phone, dark theme" width="240"> |
 
 ## 🧬 The Mathematics
 
@@ -36,8 +36,9 @@ This generator currently supports prime orders $n \in \{2, 3, 5, 7, 11\}$.
   - Editable seed for reproducible decks.
 - **Shareable Links:** Deck settings and the seed are encoded in the URL, so a link recreates the exact deck.
 - **Find the Match:** Click any two cards to highlight the symbol they share.
-- **Play the Game:** "The Tower" with your deck: a solo time trial with best times, two players head to head on one phone or tablet laid flat, or Pass & Play for 2 to 6 players taking turns on the same deal. Games can be paused, and the results screen shows per-card stats.
-- **Mint Bluff:** a two-player bluffing game on the same deck. Play a card face down and claim it shares a symbol with the face-up reference card; your opponent accepts or calls. A true call gives the pile to the caller, a lie gives it to the bluffer. Empty your hand to win; a truthful final claim still wins even if called. Uses private hand-off screens so each player's hand stays hidden.
+- **Play the Game:** "Tower" with your deck: a solo time trial with best times, two players head to head on one phone or tablet laid flat, or Pass & Play for 2 to 6 players taking turns on the same deal. Games can be paused, and the results screen shows per-card stats.
+- **Mint Bluff:** a two-player bluffing game on the same deck. Play a card face down and claim it shares a symbol with the face-up reference card; your opponent accepts or calls. A true call gives the pile to the caller, a lie gives it to the bluffer. Empty your hand to win; a truthful final claim still wins even if called. Uses private hand-off screens so each player's hand stays hidden, and the results screen shows claims and calls by player.
+- **Pyramid:** a solo solitaire. One card is the fixed target; the rest form a top-down pyramid. Clear open cards by tapping the symbol each shares with the target, with wrong-tap time penalties and a best time per deck size. The results screen shows per-card stats.
 - **Light and Dark Modes:** Follows your system setting, with a manual toggle.
 - **Print-Ready PDF Export:** Each card is rasterized to a JPEG so emoji print exactly as they look on screen. Choose A4 or US Letter, 2 to 4 cards per row, and optional bleed marks.
 

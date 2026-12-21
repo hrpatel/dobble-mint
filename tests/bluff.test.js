@@ -190,6 +190,32 @@ test('false call on the last card returns the pile and play continues', () => {
   assert.equal(game.turn, 1);
 });
 
+test('stats count claims and calls by player', () => {
+  const game = newGame();
+  const first = game.turn;
+  const honest = truthfulPick(game, first);
+  SpotItBluff.announce(game, first, honest.card, honest.symbol);
+  SpotItBluff.resolve(game, 1 - first, 'accept');
+  const second = game.turn;
+  const lie = falsePick(game, second);
+  SpotItBluff.announce(game, second, lie.card, lie.symbol);
+  SpotItBluff.resolve(game, first, 'call');
+  const { stats } = SpotItBluff.summary(game);
+  assert.deepEqual(plain(stats.facts), [
+    ['Claims', '2'],
+    ['Bluffs told', '1'],
+    ['Bluffs caught', '1'],
+    ['Bluffs through', '0'],
+    ['Truthful calls', '0'],
+  ]);
+  const claims = [0, 0];
+  claims[first] = 1;
+  claims[second] = 1;
+  const calls = [0, 0];
+  calls[1 - second] = 1;
+  assert.deepEqual(plain(stats.charts.map(c => c.values)), [claims, calls]);
+});
+
 test('invalid actions fail fast', () => {
   const game = newGame();
   const p = game.turn;

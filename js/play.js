@@ -1,6 +1,6 @@
 /**
- * play.js — Game view: deals "The Tower" or "Mint Bluff" with the designer's current deck.
- * Rules live in game.js and bluff.js; the host (app.js) owns the deck, the URL, and switching views.
+ * play.js — Game view: deals "Tower", "Mint Bluff", or "Pyramid" with the designer's current deck.
+ * Rules live in game.js, bluff.js, and solitaire.js; the host (app.js) owns the deck, the URL, and switching views.
  */
 
 const SpotItPlay = (() => {
@@ -27,6 +27,7 @@ const SpotItPlay = (() => {
   let bluffPassNext = 'hand'; // 'hand' after a hand-off, 'call' when passing to the opponent
   let bluffSelectedCard = null;
   let bluffLast = null; // last resolve() result for the reveal/next step
+  let solGame = null;
   let cardShape = 'circle';
   let timerId = 0;
   let isOpen = false;
@@ -43,6 +44,7 @@ const SpotItPlay = (() => {
     host = h;
     bindStart();
     bindBoard();
+    new ResizeObserver(layoutSolitaire).observe($('sol-pyramid'));
   }
 
   function open() {
@@ -65,7 +67,9 @@ const SpotItPlay = (() => {
     bluffGame = null;
     bluffSelectedCard = null;
     bluffLast = null;
+    solGame = null;
     hideBluffScreens();
+    hideSolitaire();
     document.body.classList.remove('playing', 'in-play');
     $('quit-confirm').classList.add('hidden');
     $('play-view').classList.add('hidden');
@@ -135,6 +139,10 @@ const SpotItPlay = (() => {
     for (const id of ['bluff-pass-quit', 'bluff-play-quit', 'bluff-call-quit']) {
       $(id).addEventListener('click', () => requestQuit(showMenu));
     }
+    $('sol-pause-btn').addEventListener('click', () => setPaused(true));
+    $('sol-resume-btn').addEventListener('click', () => setPaused(false));
+    $('sol-quit-btn').addEventListener('click', () => requestQuit(showMenu));
+    $('sol-pause-quit-btn').addEventListener('click', () => requestQuit(showMenu));
     // Switching tabs would otherwise let someone study the cards on a running clock
     document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
   }
@@ -164,32 +172,41 @@ const SpotItPlay = (() => {
     $('add-player').classList.toggle('hidden', names.length >= MAX_PLAYERS);
   }
 
-  function readBest(cards) {
-    try { return Number(localStorage.getItem(`dm-best-${cards}`)) || null; } catch { return null; }
+  function readBest(cards, key = `dm-best-${cards}`) {
+    try { return Number(localStorage.getItem(key)) || null; } catch { return null; }
   }
 
-  function writeBest(cards, ms) {
-    try { localStorage.setItem(`dm-best-${cards}`, String(Math.round(ms))); } catch { /* private mode */ }
+  function writeBest(cards, ms, key = `dm-best-${cards}`) {
+    try { localStorage.setItem(key, String(Math.round(ms))); } catch { /* private mode */ }
   }
 
   function syncBest() {
-    if (selectedGame !== 'tower') {
+    if (selectedGame === 'bluff') {
       $('best-time').textContent = '';
       return;
     }
-    const best = mode === 'solo' && readBest(SpotItDeck.symbolsNeeded(+$('play-order').value));
+    const cards = SpotItDeck.symbolsNeeded(+$('play-order').value);
+    if (selectedGame === 'pyramid') {
+      const best = readBest(cards, `dm-pyramid-best-${cards}`);
+      $('best-time').textContent = best ? `Best time: ${formatTime(best)}` : '';
+      return;
+    }
+    const best = mode === 'solo' && readBest(cards);
     $('best-time').textContent = best ? `Best time: ${formatTime(best)}` : '';
   }
 
   function syncStartScreen() {
     const bluff = selectedGame === 'bluff';
-    $('start-title').textContent = bluff ? 'Mint Bluff' : 'The Tower';
-    $('start-rules').textContent = bluff
-      ? 'Play a card face down and claim it shares a symbol with the reference card. Your opponent can accept or call your bluff. Empty your hand to win.'
-      : 'Tap the symbol your card shares with the center card to win it. Keep going until the pile is gone.';
-    $('mode-picker').classList.toggle('hidden', bluff);
-    $('mode-note').classList.toggle('hidden', bluff);
-    $('players-field').classList.toggle('hidden', bluff || mode !== 'pass');
+    const pyramid = selectedGame === 'pyramid';
+    $('start-title').textContent = pyramid ? 'Pyramid' : bluff ? 'Mint Bluff' : 'Tower';
+    $('start-rules').textContent = pyramid
+      ? 'Clear the pyramid from the top. Tap the symbol an open card shares with the target card — the target never changes.'
+      : bluff
+        ? 'Play a card face down and claim it shares a symbol with the reference card. Your opponent can accept or call your bluff. Empty your hand to win.'
+        : 'Tap the symbol your card shares with the center card to win it. Keep going until the pile is gone.';
+    $('mode-picker').classList.toggle('hidden', bluff || pyramid);
+    $('mode-note').classList.toggle('hidden', bluff || pyramid);
+    $('players-field').classList.toggle('hidden', bluff || pyramid || mode !== 'pass');
     $('best-time').classList.toggle('hidden', bluff);
     syncBest();
   }
@@ -199,7 +216,8 @@ const SpotItPlay = (() => {
     const handoff = !$('handoff').classList.contains('hidden');
     const live = game && game.finishedAt === null && !board().classList.contains('hidden');
     const bluffLive = bluffGame && bluffGame.status === 'playing' && bluffOnScreen();
-    return Boolean(handoff || live || bluffLive);
+    const solLive = solGame && solGame.finishedAt === null && !$('solitaire').classList.contains('hidden');
+    return Boolean(handoff || live || bluffLive || solLive);
   }
 
   function leave(action) {
@@ -207,10 +225,14 @@ const SpotItPlay = (() => {
     else action();
   }
 
+  function pauseOverlay() {
+    return selectedGame === 'pyramid' ? $('sol-pause-overlay') : $('pause-overlay');
+  }
+
   function requestQuit(action) {
     if (quitAction) return;
     quitAction = action;
-    wasPausedBeforeQuit = !$('pause-overlay').classList.contains('hidden');
+    wasPausedBeforeQuit = !pauseOverlay().classList.contains('hidden');
     if (!wasPausedBeforeQuit) setPaused(true);
     $('quit-note').textContent = mode === 'pass'
       ? 'Progress will be lost, and the remaining players lose their turns.'
@@ -224,7 +246,14 @@ const SpotItPlay = (() => {
     quitAction = null;
     $('quit-confirm').classList.add('hidden');
     if (!wasPausedBeforeQuit) setPaused(false);
-    else if (!$('pause-overlay').classList.contains('hidden')) $('resume-btn').focus();
+    else if (!pauseOverlay().classList.contains('hidden')) {
+      $(selectedGame === 'pyramid' ? 'sol-resume-btn' : 'resume-btn').focus();
+    }
+  }
+
+  function hideSolitaire() {
+    $('solitaire').classList.add('hidden');
+    $('sol-pause-overlay').classList.add('hidden');
   }
 
   function showMenu() {
@@ -236,7 +265,11 @@ const SpotItPlay = (() => {
     bluffGame = null;
     bluffSelectedCard = null;
     bluffLast = null;
+    solGame = null;
     hideBluffScreens();
+    hideSolitaire();
+    $('sol-target').replaceChildren();
+    $('sol-pyramid').replaceChildren();
     $('pause-overlay').classList.add('hidden');
     $('handoff').classList.add('hidden');
     board().classList.add('hidden');
@@ -281,6 +314,10 @@ const SpotItPlay = (() => {
       startBluff();
       return;
     }
+    if (selectedGame === 'pyramid') {
+      startPyramid();
+      return;
+    }
 
     if (mode === 'pass') {
       // One seed for the series so every player gets the identical deal
@@ -311,6 +348,14 @@ const SpotItPlay = (() => {
   }
 
   function setPaused(on) {
+    if (selectedGame === 'pyramid') {
+      if (!solGame || solGame.finishedAt !== null || $('solitaire').classList.contains('hidden')) return;
+      if (on) SpotItSolitaire.pause(solGame, performance.now());
+      else SpotItSolitaire.resume(solGame, performance.now());
+      $('sol-pause-overlay').classList.toggle('hidden', !on);
+      if (on) $('sol-resume-btn').focus();
+      return;
+    }
     if (!game || game.finishedAt !== null || board().classList.contains('hidden')) return;
     if (on) SpotItGame.pause(game, performance.now());
     else SpotItGame.resume(game, performance.now());
@@ -355,8 +400,7 @@ const SpotItPlay = (() => {
   }
 
   function showStats(entries) {
-    SpotItStats.render($('stats-body'), entries);
-    $('stats').classList.toggle('hidden', !entries.some(e => e.stats.cards.length));
+    $('stats').classList.toggle('hidden', SpotItStats.render($('stats-body'), entries) === 0);
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -635,7 +679,125 @@ const SpotItPlay = (() => {
       through,
     ]);
     hideBluffScreens();
-    $('stats').classList.add('hidden');
+    showStats([{ title: 'Stats', stats: s.stats }]);
+    results.classList.remove('hidden');
+  }
+
+  function startPyramid() {
+    view.cardSvgs.forEach(svg => svg.querySelectorAll('.is-match').forEach(s => s.classList.remove('is-match')));
+    solGame = SpotItSolitaire.create(view.deck.cards, dealPrng, performance.now());
+    $('sol-target').replaceChildren(view.cardSvgs[solGame.target]);
+    const wrap = $('sol-pyramid');
+    wrap.replaceChildren();
+    for (const card of solGame.pyramidCards) {
+      const el = document.createElement('div');
+      el.className = 'sol-card';
+      el.dataset.card = String(card);
+      el.appendChild(view.cardSvgs[card]);
+      wrap.appendChild(el);
+    }
+    $('sol-timer').textContent = '0:00.0';
+    $('sol-penalty').textContent = '';
+    $('sol-pause-overlay').classList.add('hidden');
+    $('board').classList.add('hidden');
+    $('solitaire').classList.remove('hidden');
+    document.body.classList.add('playing');
+    updateSolitaire();
+    layoutSolitaire();
+    startTimer();
+  }
+
+  function updateSolitaire() {
+    if (!solGame) return;
+    const s = SpotItSolitaire.summary(solGame, performance.now());
+    $('sol-left').textContent = s.left;
+    const wrap = $('sol-pyramid');
+    for (const card of solGame.pyramidCards) {
+      const el = wrap.querySelector(`[data-card="${card}"]`);
+      if (!el || el.classList.contains('is-cleared')) continue;
+      el.classList.toggle('covered', !SpotItSolitaire.isOpen(solGame, card));
+    }
+  }
+
+  const SOL_STEP = 0.82; // vertical row spacing as a fraction of the card size
+
+  function layoutSolitaire() {
+    if (!solGame) return;
+    const wrap = $('sol-pyramid');
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (!w || !h) return;
+    const rows = solGame.rows;
+    const R = rows.length;
+    const size = Math.min(w / R, h / (1 + SOL_STEP * (R - 1))) * 0.98;
+    const top0 = (h - size * (1 + SOL_STEP * (R - 1))) / 2;
+    rows.forEach((row, r) => {
+      const left0 = (w - row.length * size) / 2;
+      row.forEach((card, c) => {
+        const el = wrap.querySelector(`[data-card="${card}"]`);
+        if (!el) return;
+        el.style.width = `${size}px`;
+        el.style.height = `${size}px`;
+        el.style.left = `${left0 + c * size}px`;
+        el.style.top = `${top0 + r * size * SOL_STEP}px`;
+        el.style.zIndex = String(R - r);
+      });
+    });
+  }
+
+  function onSolitaireTap(e) {
+    if (!solGame) return;
+    const sym = e.target.closest('.symbol');
+    const cardEl = e.target.closest('.sol-card');
+    if (!sym || !cardEl) return;
+    e.preventDefault();
+    const card = Number(cardEl.dataset.card);
+    if (!SpotItSolitaire.isOpen(solGame, card)) return;
+    const symbol = symbolIndex.get(sym.dataset.symbol);
+    const res = SpotItSolitaire.claim(solGame, card, symbol, performance.now());
+    if (res.result === 'match') {
+      sym.classList.add('is-match');
+      cardEl.classList.add('is-cleared');
+      updateSolitaire();
+      const finished = res.over;
+      setTimeout(() => {
+        sym.classList.remove('is-match');
+        cardEl.remove();
+      }, MATCH_FLASH_MS);
+      if (finished) {
+        stopTimer();
+        const done = solGame;
+        setTimeout(() => { if (solGame === done) showSolitaireResults(); }, RESULTS_DELAY_MS);
+      }
+    } else if (res.result === 'wrong') {
+      restartAnimation(cardEl, 'shake');
+      navigator.vibrate?.(60);
+      showSolPenalty(SpotItSolitaire.PENALTY_MS);
+    }
+  }
+
+  function showSolPenalty(ms) {
+    const toast = $('sol-penalty');
+    toast.textContent = `+${ms / 1000}s`;
+    restartAnimation(toast, 'show');
+  }
+
+  function showSolitaireResults() {
+    const s = SpotItSolitaire.summary(solGame, performance.now());
+    const cards = solGame.cards.length;
+    const key = `dm-pyramid-best-${cards}`;
+    const best = readBest(cards, key);
+    const isBest = !best || s.totalMs < best;
+    if (isBest) writeBest(cards, s.totalMs, key);
+    const results = $('results');
+    results.dataset.mode = 'solo';
+    fillResult($('result-0'), isBest ? 'New best time!' : 'Pyramid cleared!', [
+      formatTime(s.totalMs),
+      s.mistakes ? `${s.mistakes} wrong tap${s.mistakes > 1 ? 's' : ''} (+${s.penaltyMs / 1000}s)` : 'No wrong taps',
+      isBest ? `${cards}-card deck` : `Best: ${formatTime(best)}`,
+    ]);
+    showStats([{ title: 'Stats', stats: s.stats }]);
+    hideSolitaire();
     results.classList.remove('hidden');
   }
 
@@ -697,6 +859,8 @@ const SpotItPlay = (() => {
       e.preventDefault();
       handleClaim(player, symbolIndex.get(sym.dataset.symbol));
     });
+
+    $('sol-pyramid').addEventListener('pointerdown', onSolitaireTap);
   }
 
   /** Solo may tap either card; in a duel each player taps only their own. */
@@ -761,12 +925,25 @@ const SpotItPlay = (() => {
     return `${m}:${s}`;
   }
 
+  function timerEl() {
+    return selectedGame === 'pyramid' ? $('sol-timer') : $('timer');
+  }
+
+  function currentTotalMs() {
+    const now = performance.now();
+    if (selectedGame === 'pyramid') {
+      return solGame ? SpotItSolitaire.summary(solGame, now).totalMs : null;
+    }
+    return game ? SpotItGame.summary(game, now).totalMs : null;
+  }
+
   function startTimer() {
     stopTimer();
     // Only tenths are shown, so wake at each tenth instead of every frame (#34)
     const tick = () => {
-      const { totalMs } = SpotItGame.summary(game, performance.now());
-      $('timer').textContent = formatTime(totalMs);
+      const totalMs = currentTotalMs();
+      if (totalMs === null) return;
+      timerEl().textContent = formatTime(totalMs);
       timerId = setTimeout(tick, 100 - (totalMs % 100));
     };
     tick();
@@ -774,7 +951,10 @@ const SpotItPlay = (() => {
 
   function stopTimer() {
     clearTimeout(timerId);
-    if (game && !isDuel()) $('timer').textContent = formatTime(SpotItGame.summary(game, performance.now()).totalMs);
+    const totalMs = currentTotalMs();
+    if (totalMs !== null && (selectedGame === 'pyramid' || !isDuel())) {
+      timerEl().textContent = formatTime(totalMs);
+    }
   }
 
   function fillResult(el, title, lines) {
