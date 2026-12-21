@@ -1,6 +1,6 @@
 /**
- * stats.js — Results-screen stats: per-card times, time distribution, fastest/slowest, wrong taps.
- * Takes `stats` objects from SpotItGame.summary(); touches only the element it is given.
+ * stats.js — Results-screen stats blocks: time charts or summary facts and bar charts.
+ * Touches only the element it is given.
  */
 
 const SpotItStats = (() => {
@@ -50,14 +50,7 @@ const SpotItStats = (() => {
     return wrap;
   }
 
-  function facts(stats) {
-    const label = c => c && `#${stats.cards.indexOf(c) + 1} · ${seconds(c.ms)}`;
-    const rows = [
-      ['Fastest card', label(stats.fastest)],
-      ['Slowest card', label(stats.slowest)],
-      ['Average', seconds(stats.averageMs)],
-      ['Wrong taps', String(stats.wrongTaps)],
-    ];
+  function factList(rows) {
     const dl = document.createElement('dl');
     dl.className = 'stat-facts';
     for (const [name, value] of rows) {
@@ -70,7 +63,31 @@ const SpotItStats = (() => {
     return dl;
   }
 
+  function facts(stats) {
+    const label = c => c && `#${stats.cards.indexOf(c) + 1} · ${seconds(c.ms)}`;
+    return factList([
+      ['Fastest card', label(stats.fastest)],
+      ['Slowest card', label(stats.slowest)],
+      ['Average', seconds(stats.averageMs)],
+      ['Wrong taps', String(stats.wrongTaps)],
+    ]);
+  }
+
+  function hasStats(stats) {
+    return stats.cards ? stats.cards.length > 0 : Boolean(stats.facts?.length || stats.charts?.length);
+  }
+
   function renderOne(el, stats) {
+    if (!stats.cards) {
+      const parts = [];
+      if (stats.facts?.length) parts.push(factList(stats.facts));
+      for (const c of stats.charts || []) {
+        const svg = chart(c.title, c.values, c.barClass || (() => ''));
+        parts.push(section(c.title, svg, c.left ?? '', c.right ?? ''));
+      }
+      el.replaceChildren(...parts);
+      return;
+    }
     const times = stats.cards.map(c => c.ms);
     if (!times.length) { el.replaceChildren(); return; }
     const min = Math.min(...times);
@@ -100,7 +117,8 @@ const SpotItStats = (() => {
    * @param {{ title: string, stats: object }[]} entries
    */
   function render(el, entries) {
-    el.replaceChildren(...entries.filter(e => e.stats.cards.length).map(({ title, stats }) => {
+    const shown = entries.filter(e => hasStats(e.stats));
+    el.replaceChildren(...shown.map(({ title, stats }) => {
       const block = document.createElement('section');
       block.className = 'stat-player';
       const heading = document.createElement('h3');
@@ -111,6 +129,7 @@ const SpotItStats = (() => {
       block.append(heading, body);
       return block;
     }));
+    return shown.length;
   }
 
   return { render };

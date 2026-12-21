@@ -27,8 +27,8 @@ Non-obvious constraints:
 - `SpotItPDF` rasterizes through canvas deliberately: vector SVG-to-PDF breaks emoji. Match highlights must stay in CSS (not SVG attributes), because PDF serializes the SVG without page CSS.
 - `SpotItDeck` owns URL parsing/serialization. The URL stores the user's preferred theme, not the fallback. A new setting needs `DEFAULTS`, `parse()`, `serialize()`, a `syncControls()` line, and its control binding. Reset deliberately clears the hash until the next change. `margin` in app state is internal and not serialized.
 - `SpotItApp` passes the game a host (`getDeck`, `setOrder`, `exit`). `view=play` pushes a `{ fromDesigner: true }` history entry, so Back, the game logo, and "Edit this deck" return with `history.back()` when that entry exists (else `replaceState`). Leaving the game keeps the current deck; designer scroll positions are saved and restored around the game.
-- `SpotItGame` ("The Tower") and `SpotItBluff` ("Mint Bluff") contain rules with no DOM access. The Bluff UI log must not reveal `truth` for accepted claims. `summary().stats` is lazy because the HUD polls it.
-- `SpotItStats` skips entries without cards; Mint Bluff hides stats entirely.
+- `SpotItGame` ("Tower"), `SpotItBluff` ("Mint Bluff"), and `SpotItSolitaire` ("Pyramid") contain rules with no DOM access. The Bluff UI log must not reveal `truth` for accepted claims. `summary().stats` is lazy because the HUD polls it.
+- `SpotItStats` renders time-per-card stats for Tower and Pyramid, and summary facts/charts for Mint Bluff; it skips entries without data.
 - `SpotItPlay` renames cloned clip-path ids (`clip-N` → `play-clip-N`), since duplicate ids resolve to the hidden designer copy.
 
 ### Reproducibility

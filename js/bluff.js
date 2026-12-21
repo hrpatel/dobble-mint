@@ -113,6 +113,28 @@ const SpotItBluff = (() => {
     game.winner = winner;
   }
 
+  function stats(game) {
+    const claims = [0, 0];
+    const calls = [0, 0];
+    for (const e of game.log) {
+      claims[e.player]++;
+      if (e.action === 'call') calls[1 - e.player]++;
+    }
+    return {
+      facts: [
+        ['Claims', String(game.turns)],
+        ['Bluffs told', String(game.bluffsCaught + game.bluffsThrough)],
+        ['Bluffs caught', String(game.bluffsCaught)],
+        ['Bluffs through', String(game.bluffsThrough)],
+        ['Truthful calls', String(game.truthfulCalls)],
+      ],
+      charts: [
+        { title: 'Claims by player', values: claims, left: 'Player 1', right: 'Player 2', barClass: i => `p${i}` },
+        { title: 'Calls by player', values: calls, left: 'Player 1', right: 'Player 2', barClass: i => `p${i}` },
+      ],
+    };
+  }
+
   function summary(game) {
     return {
       over: game.status === 'over',
@@ -124,6 +146,7 @@ const SpotItBluff = (() => {
       truthfulCalls: game.truthfulCalls,
       pileCount: game.pile.length + (game.pending ? 1 : 0),
       handCounts: game.hands.map(h => h.length),
+      get stats() { return stats(game); },
     };
   }
 
