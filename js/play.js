@@ -1,6 +1,6 @@
 /**
- * play.js — Game view: deals "Tower", "Mint Bluff", or "Pyramid" with the designer's current deck.
- * Rules live in tower.js, bluff.js, and solitaire.js; the host (app.js) owns the deck, the URL, and switching views.
+ * play.js — Game view: deals "Tower", "Mint Bluff", "Pyramid", or "Chain" with the designer's current deck.
+ * Rules live in tower.js, bluff.js, solitaire.js, and chain.js; the host (app.js) owns the deck, the URL, and switching views.
  */
 
 const SpotItPlay = (() => {
@@ -20,7 +20,7 @@ const SpotItPlay = (() => {
   let dealPrng = null;
   let game = null;
   let mode = 'solo';
-  let selectedGame = 'tower'; // 'tower' | 'bluff', in memory only
+  let selectedGame = 'tower'; // 'tower' | 'bluff' | 'pyramid' | 'chain', in memory only
   let names = ['Player 1', 'Player 2']; // pass-and-play roster, kept in sync with the inputs
   let series = null; // pass-and-play run: { seed, turn, results: [{ name, totalMs, stats }] }
   let bluffGame = null;
@@ -28,6 +28,7 @@ const SpotItPlay = (() => {
   let bluffSelectedCard = null;
   let bluffLast = null; // last resolve() result for the reveal/next step
   let solGame = null;
+  let chainGame = null;
   let cardShape = 'circle';
   let timerId = 0;
   let isOpen = false;
@@ -68,8 +69,10 @@ const SpotItPlay = (() => {
     bluffSelectedCard = null;
     bluffLast = null;
     solGame = null;
+    chainGame = null;
     hideBluffScreens();
     hideSolitaire();
+    hideChain();
     document.body.classList.remove('playing', 'in-play');
     $('quit-confirm').classList.add('hidden');
     $('play-view').classList.add('hidden');
@@ -143,6 +146,8 @@ const SpotItPlay = (() => {
     $('sol-resume-btn').addEventListener('click', () => setPaused(false));
     $('sol-quit-btn').addEventListener('click', () => requestQuit(showMenu));
     $('sol-pause-quit-btn').addEventListener('click', () => requestQuit(showMenu));
+    $('chain-quit-btn').addEventListener('click', () => requestQuit(showMenu));
+    $('chain-grid').addEventListener('click', onChainCardClick);
     // Switching tabs would otherwise let someone study the cards on a running clock
     document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
   }
@@ -181,7 +186,7 @@ const SpotItPlay = (() => {
   }
 
   function syncBest() {
-    if (selectedGame === 'bluff') {
+    if (selectedGame === 'bluff' || selectedGame === 'chain') {
       $('best-time').textContent = '';
       return;
     }
@@ -198,16 +203,19 @@ const SpotItPlay = (() => {
   function syncStartScreen() {
     const bluff = selectedGame === 'bluff';
     const pyramid = selectedGame === 'pyramid';
-    $('start-title').textContent = pyramid ? 'Pyramid' : bluff ? 'Mint Bluff' : 'Tower';
-    $('start-rules').textContent = pyramid
-      ? 'Clear the pyramid from the top. Tap the symbol an open card shares with the target card — the target never changes.'
-      : bluff
-        ? 'Play a card face down and claim it shares a symbol with the reference card. Your opponent can accept or call your bluff. Empty your hand to win.'
-        : 'Tap the symbol your card shares with the center card to win it. Keep going until the pile is gone.';
-    $('mode-picker').classList.toggle('hidden', bluff || pyramid);
-    $('mode-note').classList.toggle('hidden', bluff || pyramid);
-    $('players-field').classList.toggle('hidden', bluff || pyramid || mode !== 'pass');
-    $('best-time').classList.toggle('hidden', bluff);
+    const chain = selectedGame === 'chain';
+    $('start-title').textContent = chain ? 'Chain' : pyramid ? 'Pyramid' : bluff ? 'Mint Bluff' : 'Tower';
+    $('start-rules').textContent = chain
+      ? 'Pick cards so each card shares an unused symbol with the previous card. Clear every card to win; get stuck and you lose.'
+      : pyramid
+        ? 'Clear the pyramid from the top. Tap the symbol an open card shares with the target card — the target never changes.'
+        : bluff
+          ? 'Play a card face down and claim it shares a symbol with the reference card. Your opponent can accept or call your bluff. Empty your hand to win.'
+          : 'Tap the symbol your card shares with the center card to win it. Keep going until the pile is gone.';
+    $('mode-picker').classList.toggle('hidden', bluff || pyramid || chain);
+    $('mode-note').classList.toggle('hidden', bluff || pyramid || chain);
+    $('players-field').classList.toggle('hidden', bluff || pyramid || chain || mode !== 'pass');
+    $('best-time').classList.toggle('hidden', bluff || chain);
     syncBest();
   }
 
@@ -217,7 +225,8 @@ const SpotItPlay = (() => {
     const live = game && game.finishedAt === null && !board().classList.contains('hidden');
     const bluffLive = bluffGame && bluffGame.status === 'playing' && bluffOnScreen();
     const solLive = solGame && solGame.finishedAt === null && !$('solitaire').classList.contains('hidden');
-    return Boolean(handoff || live || bluffLive || solLive);
+    const chainLive = chainGame && chainGame.status === 'playing' && !$('chain').classList.contains('hidden');
+    return Boolean(handoff || live || bluffLive || solLive || chainLive);
   }
 
   function leave(action) {
@@ -234,7 +243,7 @@ const SpotItPlay = (() => {
     quitAction = action;
     wasPausedBeforeQuit = !pauseOverlay().classList.contains('hidden');
     if (!wasPausedBeforeQuit) setPaused(true);
-    $('quit-note').textContent = mode === 'pass'
+    $('quit-note').textContent = mode === 'pass' && selectedGame === 'tower'
       ? 'Progress will be lost, and the remaining players lose their turns.'
       : 'Progress will be lost.';
     $('quit-confirm').classList.remove('hidden');
@@ -256,6 +265,10 @@ const SpotItPlay = (() => {
     $('sol-pause-overlay').classList.add('hidden');
   }
 
+  function hideChain() {
+    $('chain').classList.add('hidden');
+  }
+
   function showMenu() {
     $('quit-confirm').classList.add('hidden');
     quitAction = null;
@@ -266,10 +279,13 @@ const SpotItPlay = (() => {
     bluffSelectedCard = null;
     bluffLast = null;
     solGame = null;
+    chainGame = null;
     hideBluffScreens();
     hideSolitaire();
+    hideChain();
     $('sol-target').replaceChildren();
     $('sol-pyramid').replaceChildren();
+    $('chain-grid').replaceChildren();
     $('pause-overlay').classList.add('hidden');
     $('handoff').classList.add('hidden');
     board().classList.add('hidden');
@@ -316,6 +332,10 @@ const SpotItPlay = (() => {
     }
     if (selectedGame === 'pyramid') {
       startPyramid();
+      return;
+    }
+    if (selectedGame === 'chain') {
+      startChain();
       return;
     }
 
@@ -801,6 +821,85 @@ const SpotItPlay = (() => {
     results.classList.remove('hidden');
   }
 
+  function startChain() {
+    view.cardSvgs.forEach(svg => svg.querySelectorAll('.is-match').forEach(s => s.classList.remove('is-match')));
+    chainGame = SpotItChain.create(view.deck.cards, dealPrng);
+    const grid = $('chain-grid');
+    grid.replaceChildren();
+    for (const card of chainGame.grid) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chain-card';
+      btn.dataset.card = String(card);
+      btn.setAttribute('aria-label', 'Card');
+      btn.appendChild(view.cardSvgs[card]);
+      grid.appendChild(btn);
+    }
+    $('chain-hint').textContent = 'Pick any card to start.';
+    $('board').classList.add('hidden');
+    hideSolitaire();
+    hideBluffScreens();
+    $('chain').classList.remove('hidden');
+    document.body.classList.add('playing');
+    updateChain();
+  }
+
+  function updateChain() {
+    if (!chainGame) return;
+    const s = SpotItChain.summary(chainGame);
+    $('chain-left').textContent = s.left;
+    $('chain-used').textContent = s.usedSymbols;
+    const grid = $('chain-grid');
+    for (const card of chainGame.grid) {
+      const el = grid.querySelector(`[data-card="${card}"]`);
+      if (!el) continue;
+      el.classList.toggle('is-current', card === chainGame.current);
+      el.classList.toggle('is-cleared', chainGame.cleared.has(card));
+      el.classList.toggle('is-blocked',
+        !chainGame.cleared.has(card) && card !== chainGame.current &&
+        chainGame.current !== null && !SpotItChain.isPlayable(chainGame, card));
+    }
+    if (chainGame.current !== null && chainGame.status === 'playing') {
+      $('chain-hint').textContent = 'Pick a card that shares an unused symbol with the outlined card.';
+    }
+  }
+
+  function onChainCardClick(e) {
+    if (!chainGame || chainGame.status !== 'playing') return;
+    const cardEl = e.target.closest('.chain-card');
+    if (!cardEl) return;
+    const card = Number(cardEl.dataset.card);
+    const res = SpotItChain.pick(chainGame, card);
+    if (res.result === 'used') {
+      restartAnimation(cardEl, 'shake');
+      navigator.vibrate?.(60);
+      $('chain-hint').textContent = 'That symbol has already been used. Pick another card.';
+      return;
+    }
+    if (res.result !== 'start' && res.result !== 'match') return;
+    updateChain();
+    if (res.result === 'match') {
+      $('chain-hint').textContent = `Matched ${view.symbols[res.symbol]}.`;
+    }
+    if (res.over) {
+      const done = chainGame;
+      setTimeout(() => { if (chainGame === done) showChainResults(); }, RESULTS_DELAY_MS);
+    }
+  }
+
+  function showChainResults() {
+    const s = SpotItChain.summary(chainGame);
+    const results = $('results');
+    results.dataset.mode = 'solo';
+    fillResult($('result-0'), s.won ? 'Chain complete!' : 'Dead end!', [
+      s.won ? `${s.total} cards cleared` : `${s.cleared} of ${s.total} cards cleared`,
+      `${s.usedSymbols} symbols used`,
+    ]);
+    $('stats').classList.add('hidden');
+    hideChain();
+    results.classList.remove('hidden');
+  }
+
   function layoutBoard() {
     if (!game) return;
     const b = board();
@@ -931,6 +1030,7 @@ const SpotItPlay = (() => {
 
   function currentTotalMs() {
     const now = performance.now();
+    if (selectedGame === 'chain') return null;
     if (selectedGame === 'pyramid') {
       return solGame ? SpotItSolitaire.summary(solGame, now).totalMs : null;
     }

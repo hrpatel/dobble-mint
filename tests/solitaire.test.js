@@ -19,12 +19,13 @@ function clearAll(game) {
   }
 }
 
-test('every order deals a triangular pyramid capped at 28 cards', () => {
-  const expected = { 2: 6, 3: 10, 5: 28, 7: 28, 11: 28 };
+test('every order deals a triangular pyramid sized for legibility', () => {
+  const expected = { 2: 6, 3: 10, 5: 15, 7: 15, 11: 10 };
   for (const order of SpotItMath.SUPPORTED_ORDERS) {
     const game = newGame(order);
     const count = SpotItSolitaire.pyramidCount(
-      SpotItMath.buildDeck(order).numCards - 1);
+      SpotItMath.buildDeck(order).numCards - 1,
+      SpotItSolitaire.maxRowsForOrder(order));
     assert.equal(count, expected[order], `order ${order}`);
     const dealt = game.rows.flat();
     assert.equal(dealt.length, count);
@@ -33,6 +34,14 @@ test('every order deals a triangular pyramid capped at 28 cards', () => {
     assert.ok(!dealt.includes(game.target), 'target is set aside');
     assert.equal(new Set([game.target, ...dealt]).size, count + 1);
   }
+});
+
+test('higher orders use shallower pyramids', () => {
+  assert.equal(SpotItSolitaire.maxRowsForOrder(2), 7);
+  assert.equal(SpotItSolitaire.maxRowsForOrder(3), 7);
+  assert.equal(SpotItSolitaire.maxRowsForOrder(5), 5);
+  assert.equal(SpotItSolitaire.maxRowsForOrder(7), 5);
+  assert.equal(SpotItSolitaire.maxRowsForOrder(11), 4);
 });
 
 test('deal is deterministic per seed and differs across seeds', () => {
