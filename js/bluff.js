@@ -7,17 +7,14 @@
  */
 
 const SpotItBluff = (() => {
-  /** The one symbol two cards share (projective plane guarantees exactly one). */
   function sharedSymbol(a, b) {
     return a.find(s => b.includes(s));
   }
 
-  /** Reference symbols a player may claim (only the reference card's symbols are legal claims). */
   function referenceSymbols(game) {
     return [...game.cards[game.reference]];
   }
 
-  /** True when `card` really shares `symbol` with the reference card. */
   function isTruthful(game, card, symbol) {
     return game.cards[game.reference].includes(symbol) && game.cards[card].includes(symbol);
   }
@@ -75,11 +72,7 @@ const SpotItBluff = (() => {
     return game.pending;
   }
 
-  /**
-   * Opponent `player` answers the pending claim with `'accept'` or `'call'`.
-   * Returns { result, truth, taker, over, winner }. The played card is checked (and, on a call,
-   * revealed) only here; previously accepted pile cards are never inspected.
-   */
+  // Only the pending card is inspected; accepted pile cards are never checked.
   function resolve(game, player, action) {
     if (game.status !== 'playing') throw new Error('Game is over');
     if (!game.pending) throw new Error('There is no claim to resolve');
@@ -120,7 +113,6 @@ const SpotItBluff = (() => {
     game.winner = winner;
   }
 
-  /** Snapshot for the HUD and results screen. */
   function summary(game) {
     return {
       over: game.status === 'over',

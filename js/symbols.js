@@ -8,7 +8,6 @@ const SpotItSymbols = (() => {
     SpotItOpenMojiThemes.map(({ key, label, glyphs }) => [key, { label, glyphs }]),
   );
 
-  /** Get theme names */
   function getThemes() {
     return Object.entries(THEMES).map(([key, v]) => ({
       key,

@@ -45,7 +45,6 @@ const SpotItPlay = (() => {
     bindBoard();
   }
 
-  /** Show the start screen for the host's current deck. */
   function open() {
     isOpen = true;
     selectedGame = 'tower';
@@ -71,8 +70,6 @@ const SpotItPlay = (() => {
     $('quit-confirm').classList.add('hidden');
     $('play-view').classList.add('hidden');
   }
-
-  // ---------- Start screen ----------
 
   function bindStart() {
     const orderSel = $('play-order');
@@ -142,7 +139,6 @@ const SpotItPlay = (() => {
     document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
   }
 
-  /** Rebuild the roster inputs from `names`. */
   function renderPlayers() {
     const items = names.map((name, i) => {
       const li = document.createElement('li');
@@ -185,7 +181,6 @@ const SpotItPlay = (() => {
     $('best-time').textContent = best ? `Best time: ${formatTime(best)}` : '';
   }
 
-  /** Show the copy and controls relevant to the selected game. */
   function syncStartScreen() {
     const bluff = selectedGame === 'bluff';
     $('start-title').textContent = bluff ? 'Mint Bluff' : 'The Tower';
@@ -207,13 +202,11 @@ const SpotItPlay = (() => {
     return Boolean(handoff || live || bluffLive);
   }
 
-  /** Run `action` now, or after the player confirms when it would abandon a round. */
   function leave(action) {
     if (inRound()) requestQuit(action);
     else action();
   }
 
-  /** Pause the clock and ask before abandoning the round; Keep playing resumes it. */
   function requestQuit(action) {
     if (quitAction) return;
     quitAction = action;
@@ -254,8 +247,6 @@ const SpotItPlay = (() => {
     syncBest();
   }
 
-  // ---------- Game ----------
-
   /**
    * Copy a designer card for the board. The clip-path id is renamed so it never resolves to the
    * hidden designer copy (resources inside display:none subtrees may not render).
@@ -269,7 +260,6 @@ const SpotItPlay = (() => {
     return copy;
   }
 
-  /** Start or Play again: set up the deck, then deal now or open the pass-and-play series. */
   function startGame() {
     const d = host.getDeck();
     if (!d) {
@@ -303,7 +293,6 @@ const SpotItPlay = (() => {
     }
   }
 
-  /** Deal and show the board. Pass-and-play calls this once per turn. */
   function beginGame(prng) {
     view.cardSvgs.forEach(svg => svg.querySelectorAll('.is-match').forEach(s => s.classList.remove('is-match')));
     ['p0', 'p1', 'center'].forEach(name => slot(name).replaceChildren());
@@ -329,8 +318,6 @@ const SpotItPlay = (() => {
     if (on) $('resume-btn').focus();
   }
 
-  // ---------- Pass-and-play ----------
-
   function showHandoff() {
     const last = series.results.at(-1);
     $('handoff-prev').textContent = last ? `${last.name} finished in ${formatTime(last.totalMs)}.` : '';
@@ -341,7 +328,6 @@ const SpotItPlay = (() => {
     $('handoff').classList.remove('hidden');
   }
 
-  /** Record a finished turn; hand off to the next player or show the leaderboard. */
   function finishTurn(s) {
     series.results.push({ name: names[series.turn], totalMs: s.totalMs, stats: s.stats });
     series.turn++;
@@ -368,13 +354,10 @@ const SpotItPlay = (() => {
     $('results').classList.remove('hidden');
   }
 
-  /** Show one stats block per entry, in the order given (fastest first for several players). */
   function showStats(entries) {
     SpotItStats.render($('stats-body'), entries);
     $('stats').classList.toggle('hidden', !entries.some(e => e.stats.cards.length));
   }
-
-  // ---------- Mint Bluff ----------
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const BLUFF_SCREENS = ['bluff-pass', 'bluff-play', 'bluff-call', 'bluff-reveal'];
@@ -405,7 +388,6 @@ const SpotItPlay = (() => {
     showBluffPass('hand');
   }
 
-  /** Privacy hand-off before the active player's hand or before the opponent's decision. */
   function showBluffPass(next) {
     bluffPassNext = next;
     const active = bluffGame.turn;
@@ -434,7 +416,6 @@ const SpotItPlay = (() => {
     container.replaceChildren(view.cardSvgs[bluffGame.reference]);
   }
 
-  /** OpenEmoji art (or the emoji text fallback) as a standalone SVG element. */
   function symbolArtEl(glyph) {
     const svg = svgEl('svg', { viewBox: '0 0 72 72', class: 'bluff-symbol-art', 'aria-hidden': 'true' });
     const markup = SpotItOpenMoji.get(glyph);
@@ -466,7 +447,6 @@ const SpotItPlay = (() => {
     return btn;
   }
 
-  /** Branded face-down card in the deck's current shape. */
   function makeCardBack() {
     const svg = svgEl('svg', { viewBox: '0 0 300 300', class: 'card-back', 'aria-hidden': 'true' });
     const C = 150;
@@ -659,9 +639,6 @@ const SpotItPlay = (() => {
     results.classList.remove('hidden');
   }
 
-  // ---------- Layout ----------
-
-  /** Size cards to the largest that fits the board for the current mode. */
   function layoutBoard() {
     if (!game) return;
     const b = board();
@@ -672,7 +649,6 @@ const SpotItPlay = (() => {
     b.style.setProperty('--card', `${Math.max(0, Math.floor(size))}px`);
   }
 
-  /** Stack (pile above your card) or side by side, whichever gives bigger cards. */
   function soloCardSize(w, h) {
     const centerRow = board().querySelector('.center-row');
     const rowGap = parseFloat(getComputedStyle(centerRow).rowGap) || 0;
@@ -697,7 +673,6 @@ const SpotItPlay = (() => {
     return Math.min(d - CARD_GAP, w - hudWidth - 2 * CARD_GAP);
   }
 
-  /** Place each card's SVG in its slot. Players first: the old center may move to a player. */
   function renderState() {
     game.players.forEach((p, i) => slot(`p${i}`).replaceChildren(view.cardSvgs[p.card]));
     if (game.center !== null) slot('center').replaceChildren(view.cardSvgs[game.center]);
@@ -778,8 +753,6 @@ const SpotItPlay = (() => {
     void el.offsetWidth;
     el.classList.add(cls);
   }
-
-  // ---------- Timer & results ----------
 
   function formatTime(ms) {
     const tenths = Math.floor(ms / 100);

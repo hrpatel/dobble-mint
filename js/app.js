@@ -42,9 +42,6 @@ const SpotItApp = (() => {
     window.addEventListener('hashchange', route);
   }
 
-  // ---------- Views ----------
-
-  /** Apply the URL: rebuild only if deck settings changed, then show the requested view. */
   function route() {
     const before = deck && urlHash('designer');
     const next = new URLSearchParams(location.hash.slice(1)).get('view') === 'play' ? 'play' : 'designer';
@@ -96,7 +93,6 @@ const SpotItApp = (() => {
     applyView();
   }
 
-  /** Leave the game: pop our own history entry if we pushed it, else replace the URL. */
   function exitPlay() {
     if (history.state?.fromDesigner) {
       history.back();
@@ -108,7 +104,6 @@ const SpotItApp = (() => {
   }
 
   function bindControls() {
-    // Order
     const orderSel = document.getElementById('order-select');
     SpotItMath.SUPPORTED_ORDERS.forEach(n => {
       const total = n * n + n + 1;
@@ -124,28 +119,23 @@ const SpotItApp = (() => {
       scheduleUpdate();
     });
 
-    // Theme
     populateThemes();
     document.getElementById('theme-select').addEventListener('change', e => {
       state.theme = preferredTheme = e.target.value;
       scheduleUpdate();
     });
 
-    // Shape
     document.querySelectorAll('input[name="shape"]').forEach(inp => {
       inp.addEventListener('change', e => { state.shape = e.target.value; scheduleUpdate(); });
     });
 
-    // Layout
     document.querySelectorAll('input[name="layout"]').forEach(inp => {
       inp.addEventListener('change', e => { state.layout = e.target.value; scheduleUpdate(); });
     });
 
-    // Variation sliders (0 = off)
     bindSlider('size-variance', 'sizeVariance', v => (v ? `±${v}%` : 'Off'));
     bindSlider('max-angle', 'maxAngle', v => (v ? `${v}°` : 'Off'));
 
-    // Seed
     const seedInput = document.getElementById('seed-input');
     seedInput.value = state.seed;
     seedInput.addEventListener('change', e => {
@@ -162,7 +152,6 @@ const SpotItApp = (() => {
       scheduleUpdate();
     });
 
-    // Export
     document.getElementById('page-size').addEventListener('change', e => {
       state.pageSize = e.target.value;
       writeUrlState();
@@ -177,10 +166,8 @@ const SpotItApp = (() => {
     });
     document.getElementById('generate-pdf-btn').addEventListener('click', handleGeneratePDF);
 
-    // Play this deck
     document.getElementById('play-btn').addEventListener('click', enterPlay);
 
-    // Logo: back to the top of the designer
     document.getElementById('brand-link').addEventListener('click', e => {
       e.preventDefault();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -194,7 +181,6 @@ const SpotItApp = (() => {
       settingsBtn.setAttribute('aria-expanded', String(open));
     });
 
-    // Reset: defaults with a fresh seed and variation, and a bare URL
     document.getElementById('reset-btn').addEventListener('click', () => {
       state = freshState();
       preferredTheme = state.theme;
@@ -206,7 +192,6 @@ const SpotItApp = (() => {
       showToast('Reset to defaults');
     });
 
-    // Copy link
     const toast = document.getElementById('toast');
     let toastTimer;
     const showToast = msg => {
@@ -225,7 +210,6 @@ const SpotItApp = (() => {
       }
     });
 
-    // Color scheme
     const schemeBtn = document.getElementById('color-scheme-btn');
     schemeBtn.addEventListener('click', () => {
       const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -233,7 +217,6 @@ const SpotItApp = (() => {
       localStorage.setItem('dm-theme', next);
     });
 
-    // Find the match
     const matchToggle = document.getElementById('match-toggle');
     matchToggle.checked = matchMode; // drop any state the browser restored on refresh
     matchToggle.addEventListener('change', e => setMatchMode(e.target.checked));
@@ -246,7 +229,6 @@ const SpotItApp = (() => {
     });
   }
 
-  /** Bind a range input to a numeric state key and its <output> label. */
   function bindSlider(id, key, format) {
     const input = document.getElementById(id);
     const output = document.getElementById(`${id}-val`);
@@ -262,7 +244,6 @@ const SpotItApp = (() => {
     });
   }
 
-  /** Rebuild theme options, disabling themes too small for the current order. */
   function populateThemes() {
     const themeSel = document.getElementById('theme-select');
     const needed = SpotItDeck.symbolsNeeded(state.order);
@@ -280,27 +261,21 @@ const SpotItApp = (() => {
     });
   }
 
-  // ---------- URL state ----------
-
-  /** Merge valid settings from the URL hash into `state`; invalid or missing keys are ignored. */
   function readUrlState() {
     const parsed = SpotItDeck.parse(location.hash);
     Object.assign(state, parsed);
     if (parsed.theme) preferredTheme = parsed.theme;
   }
 
-  /** Hash for the current settings, plus view=play when `v` is the game. */
   function urlHash(v = view) {
     const hash = SpotItDeck.serialize({ ...state, theme: preferredTheme });
     return v === 'play' ? `${hash}&view=play` : hash;
   }
 
-  /** Mirror `state` into the URL hash without adding history entries. */
   function writeUrlState() {
     history.replaceState(history.state, '', `#${urlHash()}`);
   }
 
-  /** Push `state` into every control (used on load and when the hash changes). */
   function syncControls() {
     document.getElementById('order-select').value = state.order;
     populateThemes();
@@ -356,8 +331,6 @@ const SpotItApp = (() => {
     applySelection();
   }
 
-  // ---------- Find the match ----------
-
   function setMatchMode(on) {
     matchMode = on;
     selected = [];
@@ -374,7 +347,6 @@ const SpotItApp = (() => {
     applySelection();
   }
 
-  /** Sync card highlight classes and the hint text with `selected`. */
   function applySelection() {
     const hint = document.getElementById('match-hint');
     const wrappers = document.querySelectorAll('.card-wrapper');

@@ -9,14 +9,12 @@ const SpotItRenderer = (() => {
   const CENTER = CARD_SIZE / 2;
   const RADIUS = CARD_SIZE / 2 - 10; // inset for padding
 
-  /** Create SVG element helper */
   function el(tag, attrs = {}) {
     const e = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
     return e;
   }
 
-  /** Build the clip path shape */
   function shapeClipPath(shape) {
     const g = el('clipPath', { id: 'card-clip' });
     switch (shape) {
@@ -44,7 +42,6 @@ const SpotItRenderer = (() => {
     return g;
   }
 
-  /** Get the outline path data (for visible border) */
   function shapeBorderEl(shape) {
     switch (shape) {
       case 'circle':
@@ -74,7 +71,6 @@ const SpotItRenderer = (() => {
     }
   }
 
-  /** Grid layout: place symbols in a centered grid */
   function layoutGrid(count, shape) {
     const cols = Math.ceil(Math.sqrt(count));
     const rows = Math.ceil(count / cols);
@@ -107,7 +103,6 @@ const SpotItRenderer = (() => {
     return positions;
   }
 
-  /** Ring layout: one center + rest on a ring */
   function layoutRing(count) {
     const positions = [];
     if (count === 0) return positions;
@@ -130,16 +125,13 @@ const SpotItRenderer = (() => {
       return positions;
     }
     
-    // For count > 3, use center + ring
     const innerR = RADIUS * 0.6;
     const centerSize = RADIUS * 0.4;
     
     const availableArc = (2 * Math.PI * innerR) / (count - 1);
     const ringSize = Math.min(RADIUS * 0.4, availableArc * 0.75);
 
-    // center symbol
     positions.push({ x: CENTER, y: CENTER, baseSize: centerSize });
-    // ring symbols
     for (let i = 1; i < count; i++) {
       const angle = (Math.PI * 2 * (i - 1)) / (count - 1) - Math.PI / 2;
       positions.push({
@@ -151,12 +143,10 @@ const SpotItRenderer = (() => {
     return positions;
   }
 
-  /** Random layout: Poisson-disk-ish via rejection sampling */
   function layoutRandom(count, prng) {
     const positions = [];
     if (count === 0) return positions;
 
-    // Dynamically calculate size based on how many we need to fit
     const baseSize = Math.min(RADIUS * 0.6, (RADIUS * 1.3) / Math.sqrt(count));
     const minDist = baseSize * 1.25; // 25% gap between symbol centers
     
@@ -189,7 +179,6 @@ const SpotItRenderer = (() => {
       }
       
       if (!placed) {
-        // Ultimate fallback
         const angle = prng() * Math.PI * 2;
         const dist = Math.sqrt(prng()) * maxDist;
         positions.push({ x: CENTER + dist * Math.cos(angle), y: CENTER + dist * Math.sin(angle), baseSize });
@@ -245,20 +234,16 @@ const SpotItRenderer = (() => {
       width: CARD_SIZE, height: CARD_SIZE,
     });
 
-    // Defs with clip path
     const defs = el('defs');
     const clip = shapeClipPath(shape);
     clip.setAttribute('id', clipId);
     defs.appendChild(clip);
     svg.appendChild(defs);
 
-    // Background with border
     svg.appendChild(shapeBorderEl(shape));
 
-    // Clipped content group
     const g = el('g', { 'clip-path': `url(#${clipId})` });
 
-    // Layout positions
     let positions;
     switch (layout) {
       case 'grid': positions = layoutGrid(symbols.length, shape); break;
@@ -266,7 +251,6 @@ const SpotItRenderer = (() => {
       case 'ring': default: positions = layoutRing(symbols.length); break;
     }
 
-    // Place symbols
     for (let i = 0; i < symbols.length; i++) {
       const pos = positions[i];
       if (!pos) continue;

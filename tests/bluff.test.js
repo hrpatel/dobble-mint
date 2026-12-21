@@ -117,7 +117,6 @@ test('truthful call hands the whole pile to the challenger and reveals only that
   assert.equal(res.taker, 1 - q);
   assert.equal(game.turn, 1 - q);
   assert.equal(game.pile.length, 0);
-  // Challenger gains both previously accepted card and the just-played card
   assert.equal(game.hands[1 - q].length, (1 - q === 0 ? before0 : before1) + 2);
   assert.ok(game.hands[1 - q].includes(firstCard));
   assert.ok(game.hands[1 - q].includes(qHonest.card));

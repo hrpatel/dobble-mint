@@ -21,11 +21,10 @@ const SCENARIOS = {
   'game-11': { kind: 'game', order: 11 },
 };
 
-// Each toggle disables one suspect from #34 without editing source.
+// Toggles isolate known suspects without editing source.
 const TOGGLES = {
   nofilter: 'filter:none !important;',
   nobackdrop: 'backdrop-filter:none !important;-webkit-backdrop-filter:none !important;',
-  timer10hz: null, // handled by the rAF wrapper in INIT_SCRIPT
 };
 
 function parseArgs(argv) {
@@ -69,8 +68,8 @@ function serve(root) {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-// Runs before page scripts. Captures native rAF for our own counter, optionally slows the timer loop.
-function initScript({ timer10hz, frames }) {
+// Runs before page scripts. Captures native rAF for our own counter.
+function initScript({ frames }) {
   return `(() => {
     window.__benchFrames = ${frames ? 'true' : 'false'};
     const nativeRaf = window.requestAnimationFrame.bind(window);
@@ -90,8 +89,6 @@ function initScript({ timer10hz, frames }) {
         for (const e of l.getEntries()) window.__bench.events.push(e.duration);
       }).observe({ type: 'event', durationThreshold: 16, buffered: false });
     } catch (e) { /* event timing unsupported */ }
-    ${timer10hz ? `window.requestAnimationFrame = cb => String(cb).includes("'timer'")
-      ? setTimeout(() => nativeRaf(cb), 100) : nativeRaf(cb);` : ''}
   })();`;
 }
 
@@ -155,7 +152,7 @@ async function runOne(browserType, engine, name, runIndex, base, opts) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: opts.dpr, hasTouch: true, isMobile: engine === 'chromium',
   });
-  await context.addInitScript(initScript({ timer10hz: opts.toggles.includes('timer10hz'), frames: opts.frames }));
+  await context.addInitScript(initScript({ frames: opts.frames }));
   const page = await context.newPage();
   const css = styleFor(opts.toggles);
   if (css) await context.addInitScript(`document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.appendChild(s);});`);

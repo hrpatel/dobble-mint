@@ -12,13 +12,11 @@ const SpotItGame = (() => {
     pass: { players: 1, lockoutMs: 0, penaltyMs: 2000 },
   };
 
-  /** Play time at `now`, excluding time spent paused. */
   function activeMs(game, now) {
     const pausedNow = game.pausedAt === null ? 0 : now - game.pausedAt;
     return now - game.startedAt - game.pausedMs - pausedNow;
   }
 
-  /** The one symbol two cards share (projective plane guarantees exactly one). */
   function sharedSymbol(a, b) {
     return a.find(s => b.includes(s));
   }
@@ -46,13 +44,11 @@ const SpotItGame = (() => {
     };
   }
 
-  /** Freeze the clock. Claims return 'paused' until `resume`. */
   function pause(game, now) {
     if (game.pausedAt !== null || game.finishedAt !== null) return;
     game.pausedAt = now;
   }
 
-  /** Unfreeze, excluding the paused span from play time and keeping lockouts where they were. */
   function resume(game, now) {
     if (game.pausedAt === null) return;
     const span = now - game.pausedAt;
@@ -123,7 +119,6 @@ const SpotItGame = (() => {
     };
   }
 
-  /** Count `values` into `bins` equal-width buckets between their min and max. */
   function histogram(values, bins) {
     const counts = Array(bins).fill(0);
     if (!values.length) return counts;
@@ -133,14 +128,12 @@ const SpotItGame = (() => {
     return counts;
   }
 
-  /** Rank pass-and-play results by lowest total time; equal times share a rank. */
   function leaderboard(results) {
     return [...results]
       .sort((a, b) => a.totalMs - b.totalMs)
       .map(r => ({ ...r, rank: 1 + results.filter(o => o.totalMs < r.totalMs).length }));
   }
 
-  /** Snapshot for the HUD and results screen. */
   function summary(game, now) {
     const over = game.finishedAt !== null;
     const elapsedMs = activeMs(game, over ? game.finishedAt : now);
