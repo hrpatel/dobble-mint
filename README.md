@@ -41,6 +41,10 @@ This generator currently supports prime orders $n \in \{2, 3, 5, 7, 11\}$.
 - **Play the Game:** "The Tower" with your deck: a solo time trial with best times, two players
   head to head on one phone or tablet laid flat, or Pass & Play for 2 to 6 players taking turns
   on the same deal. Games can be paused, and the results screen shows per-card stats.
+- **Mint Bluff:** a two-player bluffing game on the same deck. Play a card face down and claim
+  it shares a symbol with the face-up reference card; your opponent accepts or calls. A true
+  call gives the pile to the caller, a lie gives it to the bluffer. Empty your hand to win. Uses
+  private hand-off screens so each player's hand stays hidden.
 - **Light and Dark Modes:** Follows your system setting, with a manual toggle.
 - **Print-Ready PDF Export:** Each card is rasterized to a JPEG at 3x scale, so emoji print
   exactly as they look on screen. Choose A4 or US Letter, 2 to 4 cards per row, and optional bleed
@@ -79,7 +83,8 @@ dobble-mint/
 │   ├── deck.js      # Shared deck settings, URL format, and deck building
 │   ├── pdf.js       # PDF assembly and export
 │   ├── app.js       # Designer UI and state
-│   ├── game.js      # Game rules (no DOM)
+│   ├── game.js      # The Tower rules (no DOM)
+│   ├── bluff.js     # Mint Bluff rules (no DOM)
 │   ├── stats.js     # Results-screen stats and charts
 │   └── play.js      # Game view UI
 ├── scripts/         # build-openmoji.js regenerates js/openmoji.js

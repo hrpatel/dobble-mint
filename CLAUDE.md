@@ -16,7 +16,7 @@ https://hrpatel.github.io/dobble-mint/.
 - Unit tests (Node's built-in runner, no install): `node --test "tests/*.test.js"`
 - Single test: `node --test --test-name-pattern="locks only" "tests/*.test.js"`
 
-Tests cover `deck.js` (parse, serialize, `themeFor`), `game.js`, and OpenMoji coverage of the
+Tests cover `deck.js` (parse, serialize, `themeFor`), `game.js`, `bluff.js`, and OpenMoji coverage of the
 themes; `math.js` and `symbols.js` are exercised through them. The DOM modules are checked by hand in a browser.
 `tests/load.js` runs the browser scripts in a shared `vm` context; wrap values from it in
 `plain()` before `deepStrictEqual`, since VM-realm arrays fail cross-realm prototype checks.
@@ -25,7 +25,7 @@ themes; `math.js` and `symbols.js` are exercised through them. The DOM modules a
 
 Each file in `js/` is a classic script exposing one global IIFE module. No ES modules, so
 **load order matters**: `math.js` → `openmoji.js` → `symbols.js` → `renderer.js` → `deck.js` → `pdf.js` →
-`game.js` → `stats.js` → `play.js` → `app.js` (last: it initializes `SpotItPlay` and routes).
+`game.js` → `bluff.js` → `stats.js` → `play.js` → `app.js` (last: it initializes `SpotItPlay` and routes).
 
 - `SpotItMath` (`math.js`): builds the finite projective plane PG(2,n) for prime n. Points
   become symbols and lines become cards, so any two cards share exactly one symbol. Cards are
@@ -62,6 +62,15 @@ Each file in `js/` is a classic script exposing one global IIFE module. No ES mo
   in play time), and `summary().stats` (lazy) derives per-card times, fastest/slowest, and
   wrong taps. `summary().playerStats` gives the same per player. A card's time includes the solo
   penalty for its wrong taps. `histogram()` and `leaderboard()` are pure helpers.
+- `SpotItBluff` (`bluff.js`): "Mint Bluff" rules with no DOM access. `create()` takes one
+  reference card off a shuffled deck and deals the rest evenly to two hands (always possible:
+  $n^2+n+1$ is odd). `announce()` plays a card face down and records a symbol claim (only the
+  reference card's symbols are legal); `resolve()` accepts (pile grows, truth unverified) or
+  calls (flip only the just-played card; truth gives the pile to the caller, a lie gives it to
+  the announcer; previously accepted cards are never inspected). The first player to empty their
+  hand wins if the last claim is accepted or called truthfully. `summary()` returns turns, calls,
+  bluffs caught/through, pile count, and hand counts. Claims live in `game.log`; accepted entries
+  keep their `truth` internally for stats, but the UI log must not reveal it.
 - `SpotItStats` (`stats.js`): renders titled stats blocks (facts plus two SVG bar charts: time
   per card, spread of times) into the results screen, always visible. One block per player in
   duel and Pass & Play, fastest first.
@@ -73,11 +82,16 @@ Each file in `js/` is a classic script exposing one global IIFE module. No ES mo
   same deal every turn from one seed drawn from the deal PRNG, then a leaderboard with every player's
   stats below it, ranked; the board lays out as solo), and stores solo best times in `localStorage`
   (`dm-best-<cards>`). Two-player is offered only on touch devices; the top seat is rotated
-  180° for a device lying flat between players.
+  180° for a device lying flat between players. The start screen has a game picker (The Tower
+  default, or Mint Bluff); the choice is in memory only. Mint Bluff reuses the same cloned card
+  SVGs, `dealPrng`, and hand-off pattern, with separate privacy screens for the active player's
+  hand and the opponent's accept/call decision, branded face-down card backs in the deck shape,
+  and turn-based results (no timer, pause, or stats charts).
 
 ### Views
 
-`index.html` holds two views: `#designer-view` and `#play-view` (start, board, results).
+`index.html` holds two views: `#designer-view` and `#play-view` (start, board, results, plus the
+Mint Bluff pass/hand/caller/reveal screens).
 `view=play` in the hash selects the game. Play ▶ `pushState`s a `{ fromDesigner: true }` entry,
 so Back, the game logo, and "Edit this deck" return to the designer (`history.back()` when that
 entry exists, else `replaceState`). `route()` runs on load and `hashchange`; it rebuilds only
