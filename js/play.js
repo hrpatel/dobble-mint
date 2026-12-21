@@ -1,6 +1,6 @@
 /**
  * play.js — Game view: deals "Tower", "Mint Bluff", or "Pyramid" with the designer's current deck.
- * Rules live in game.js, bluff.js, and solitaire.js; the host (app.js) owns the deck, the URL, and switching views.
+ * Rules live in tower.js, bluff.js, and solitaire.js; the host (app.js) owns the deck, the URL, and switching views.
  */
 
 const SpotItPlay = (() => {

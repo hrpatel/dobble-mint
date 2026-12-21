@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, plain } = require('./load');
 
-const get = load('math.js', 'game.js');
+const get = load('math.js', 'tower.js');
 const SpotItMath = get('SpotItMath');
 const SpotItGame = get('SpotItGame');
 

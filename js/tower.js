@@ -1,5 +1,5 @@
 /**
- * game.js — "Tower" rules for Spot It, independent of the DOM.
+ * tower.js — "Tower" rules for Spot It, independent of the DOM.
  * Each player holds one card; tapping the symbol it shares with the center card wins the
  * center card, which becomes the player's new card. The game ends when the pile is empty.
  */
