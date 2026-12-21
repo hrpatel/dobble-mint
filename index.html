@@ -185,6 +185,8 @@
           <label for="game-bluff">Mint Bluff</label>
           <input type="radio" name="game" id="game-pyramid" value="pyramid">
           <label for="game-pyramid">Pyramid</label>
+          <input type="radio" name="game" id="game-chain" value="chain">
+          <label for="game-chain">Chain</label>
         </div>
         <h1 class="start-title" id="start-title">Tower</h1>
         <p class="start-rules" id="start-rules">Tap the symbol your card shares with the center card to win it.
@@ -330,6 +332,19 @@
       </div>
     </section>
 
+    <!-- ===== CHAIN ===== -->
+    <section id="chain" class="chain hidden" aria-label="Chain board">
+      <div class="chain-head">
+        <div class="chain-progress">
+          <span class="pile-count"><span id="chain-left">0</span> left</span>
+          <span>Symbols used: <span id="chain-used">0</span></span>
+        </div>
+        <button class="btn btn-ghost" id="chain-quit-btn">Quit</button>
+      </div>
+      <p class="chain-hint" id="chain-hint"></p>
+      <div class="chain-grid" id="chain-grid"></div>
+    </section>
+
     <!-- ===== BOARD ===== -->
     <section id="board" class="board hidden" data-mode="solo" aria-label="Game board">
       <div class="seat seat-top" data-seat="1">
@@ -404,6 +419,7 @@
   <script src="js/pdf.js"></script>
   <script src="js/tower.js"></script>
   <script src="js/bluff.js"></script>
+  <script src="js/chain.js"></script>
   <script src="js/solitaire.js"></script>
   <script src="js/stats.js"></script>
   <script src="js/play.js"></script>

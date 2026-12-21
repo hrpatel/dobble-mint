@@ -39,6 +39,7 @@ This generator currently supports prime orders $n \in \{2, 3, 5, 7, 11\}$.
 - **Play the Game:** "Tower" with your deck: a solo time trial with best times, two players head to head on one phone or tablet laid flat, or Pass & Play for 2 to 6 players taking turns on the same deal. Games can be paused, and the results screen shows per-card stats.
 - **Mint Bluff:** a two-player bluffing game on the same deck. Play a card face down and claim it shares a symbol with the face-up reference card; your opponent accepts or calls. A true call gives the pile to the caller, a lie gives it to the bluffer. Empty your hand to win; a truthful final claim still wins even if called. Uses private hand-off screens so each player's hand stays hidden, and the results screen shows claims and calls by player.
 - **Pyramid:** a solo solitaire. One card is the fixed target; the rest form a top-down pyramid. Clear open cards by tapping the symbol each shares with the target, with wrong-tap time penalties and a best time per deck size. The results screen shows per-card stats.
+- **Chain:** a solo grid puzzle. Pick cards so each next card shares a symbol with the current card that has not been used before. Clear every card to win; if no legal next card remains, you lose.
 - **Light and Dark Modes:** Follows your system setting, with a manual toggle.
 - **Print-Ready PDF Export:** Each card is rasterized to a JPEG so emoji print exactly as they look on screen. Choose A4 or US Letter, 2 to 4 cards per row, and optional bleed marks.
 

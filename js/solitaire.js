@@ -9,15 +9,27 @@
 
 const SpotItSolitaire = (() => {
   const PENALTY_MS = 2000;
-  const MAX_PYRAMID = 28; // classic 7-row pyramid
+  const MAX_ROWS = 7;
+  const MAX_PYRAMID = (MAX_ROWS * (MAX_ROWS + 1)) / 2; // classic 7-row pyramid
 
   function sharedSymbol(a, b) {
     return a.find(s => b.includes(s));
   }
 
-  /** Largest triangular T_R <= min(pool, MAX_PYRAMID): the number of cards dealt to the pyramid. */
-  function pyramidCount(pool) {
-    const limit = Math.min(pool, MAX_PYRAMID);
+  function orderOf(cards) {
+    return Math.round((Math.sqrt(4 * cards.length - 3) - 1) / 2);
+  }
+
+  // Fewer rows on larger decks keep each card and its symbols readable on phones.
+  function maxRowsForOrder(order) {
+    if (order >= 11) return 4;
+    if (order >= 5) return 5;
+    return MAX_ROWS;
+  }
+
+  /** Largest triangular T_R <= min(pool, T_maxRows): the number of cards dealt to the pyramid. */
+  function pyramidCount(pool, maxRows = MAX_ROWS) {
+    const limit = Math.min(pool, (maxRows * (maxRows + 1)) / 2);
     let r = 0;
     while (((r + 1) * (r + 2)) / 2 <= limit) r++;
     return (r * (r + 1)) / 2;
@@ -46,10 +58,10 @@ const SpotItSolitaire = (() => {
    * @param {number} now — start time in ms
    */
   function create(cards, prng, now) {
-    const order = SpotItMath.shuffle(cards.map((_, i) => i), prng);
-    const target = order.shift();
-    const count = pyramidCount(order.length);
-    const picked = order.slice(0, count);
+    const shuffled = SpotItMath.shuffle(cards.map((_, i) => i), prng);
+    const target = shuffled.shift();
+    const count = pyramidCount(shuffled.length, maxRowsForOrder(orderOf(cards)));
+    const picked = shuffled.slice(0, count);
     const rows = [];
     let k = 0;
     for (const w of rowWidths(count)) {
@@ -183,6 +195,6 @@ const SpotItSolitaire = (() => {
 
   return {
     create, claim, pause, resume, isOpen, openCards, targetSymbol, summary,
-    sharedSymbol, pyramidCount, rowWidths, MAX_PYRAMID, PENALTY_MS,
+    sharedSymbol, pyramidCount, rowWidths, maxRowsForOrder, MAX_PYRAMID, PENALTY_MS,
   };
 })();

@@ -565,7 +565,7 @@ body.in-play {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  background: var(--bg);
 }
 
 .quit-confirm-box {
@@ -786,6 +786,107 @@ body.in-play {
   height: 100%;
   filter: var(--card-depth);
   pointer-events: none;
+}
+
+/* ---------- Chain ---------- */
+.chain {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.chain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chain-progress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.chain-hint {
+  min-height: 1.4em;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.chain-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding-bottom: 8px;
+}
+
+.chain-card {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: opacity var(--ease);
+}
+
+.chain-card svg.card {
+  width: 100%;
+  height: 100%;
+  filter: var(--card-depth-rest);
+  pointer-events: none;
+}
+
+.chain-card.is-current {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chain-card.is-blocked {
+  opacity: 0.35;
+  filter: saturate(0.5);
+  cursor: not-allowed;
+}
+
+.chain-card.is-cleared {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.chain-card.shake {
+  animation: shake 320ms ease-in-out;
+}
+
+@media (max-width: 600px) {
+  .chain-grid {
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain-card.shake {
+    animation: none;
+  }
 }
 
 /* ---------- Pyramid (solitaire) ---------- */
